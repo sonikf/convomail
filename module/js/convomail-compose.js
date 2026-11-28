@@ -807,7 +807,7 @@
 		var box = document.querySelector('.cm-compose-buttons');
 		var status = document.getElementById('cm-save-status');
 		if (!box || !status || typeof FormData !== 'function' || typeof fetch !== 'function') {
-			return;	// the buttons post the form; the page then opens what was saved
+			return;	// without script the dropdown can't open either (core opens it): the saves are simply absent
 		}
 		var form = box.closest('form');
 		var show = function (lines, isError) {
@@ -823,23 +823,34 @@
 				status.appendChild(document.createTextNode(tmp.textContent));
 			});
 		};
-		box.querySelectorAll('button[name="cmsave"]').forEach(function (btn) {
+		box.querySelectorAll('a[data-cmsave]').forEach(function (btn) {
 			btn.addEventListener('click', function (ev) {
+				ev.preventDefault();
+				if (btn.classList.contains('butActionRefused')) {
+					return;	// a save is already running
+				}
+				var kind = btn.getAttribute('data-cmsave');
 				// An opened draft saved again is replaced, and its attachments are offered from it: the page then opens
-				// the new draft instead (a normal post)
+				// the new draft instead (a normal post; the items are anchors, so the field goes in by hand)
 				var mode = form.querySelector('[name="mode"]');
-				if (btn.value === 'draft' && mode && mode.value === 'draft') {
+				if (kind === 'draft' && mode && mode.value === 'draft') {
+					var hidden = document.createElement('input');
+					hidden.type = 'hidden';
+					hidden.name = 'cmsave';
+					hidden.value = 'draft';
+					form.appendChild(hidden);
+					form.submit();
 					return;
 				}
-				ev.preventDefault();
 				if (window.CKEDITOR && CKEDITOR.instances.message) {
 					CKEDITOR.instances.message.updateElement();
 				}
 				var data = new FormData(form);
-				data.set('cmsave', btn.value);
+				data.set('cmsave', kind);
 				data.set('cmajax', '1');
-				var buttons = box.querySelectorAll('button[name="cmsave"]');
-				buttons.forEach(function (b) { b.disabled = true; });
+				// Core's disabled look on butAction while the save runs
+				var buttons = box.querySelectorAll('a[data-cmsave]');
+				buttons.forEach(function (b) { b.classList.add('butActionRefused'); });
 				// The items sit in core's dropdown (opened by core's handler): close it once one is picked, and show
 				// Dolibarr's input feedback classes (theme input-feedback.css; nothing on older themes) on its toggle
 				var holder = btn.closest('.dropdown-holder');
@@ -862,19 +873,19 @@
 				fetch(form.getAttribute('action'), { method: 'POST', body: data, credentials: 'same-origin' })
 					.then(function (r) { return r.json(); })
 					.then(function (res) {
-						if (res && res.ok && res.draft && btn.value === 'draft') {
+						if (res && res.ok && res.draft && kind === 'draft') {
 							form.querySelector('[name="draftaccountid"]').value = res.draft.accountid;
 							form.querySelector('[name="draftfolder"]').value = res.draft.folder;
 							form.querySelector('[name="draftuid"]').value = res.draft.uid;
 						}
-						if (res && res.ok && res.template && btn.value === 'template') {
+						if (res && res.ok && res.template && kind === 'template') {
 							addSavedTemplate(res.template);
 						}
 						show(res && res.ok ? res.messages : (res && res.errors && res.errors.length ? res.errors : ['?']), !(res && res.ok));
 						feedback(res && res.ok ? 'success' : 'fail');
 					})
 					.catch(function (e) { show([String(e)], true); feedback('fail'); })
-					.then(function () { buttons.forEach(function (b) { b.disabled = false; }); });
+					.then(function () { buttons.forEach(function (b) { b.classList.remove('butActionRefused'); }); });
 			});
 		});
 	}

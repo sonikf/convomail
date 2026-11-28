@@ -1051,9 +1051,11 @@ print '<div class="center cm-compose-buttons" data-saving="'.dol_escape_htmltag(
 print $form->buttonsSaveCancel('Send', '', array(), true);
 print '<div class="dropdown inline-block dropdown-holder">';
 print '<a class="dropdown-toggle butAction" data-toggle="dropdown" title="'.dol_escape_htmltag($langs->trans('ConvomailSendMore')).'">'.$langs->trans('ConvomailSaveMenu').'</a>';
+// butAction anchors, not dropdown-items: core's grouped buttons (Create on an order) render their entries the
+// same way, and the theme's .dropdown-content .butAction rules give them the full-size look and hover
 print '<div class="dropdown-content">';
-print '<button type="submit" class="dropdown-item cursorpointer" name="cmsave" value="draft" formnovalidate title="'.dol_escape_htmltag($langs->trans('ConvomailSaveDraftHelp')).'">'.$langs->trans('ConvomailSaveDraft').'</button>';
-print '<button type="submit" class="dropdown-item cursorpointer" name="cmsave" value="template" formnovalidate title="'.dol_escape_htmltag($langs->trans('ConvomailSaveTemplateHelp')).'">'.$langs->trans('ConvomailSaveTemplate').'</button>';
+print '<a class="butAction" href="#" data-cmsave="draft" title="'.dol_escape_htmltag($langs->trans('ConvomailSaveDraftHelp')).'">'.$langs->trans('ConvomailSaveDraft').'</a>';
+print '<a class="butAction" href="#" data-cmsave="template" title="'.dol_escape_htmltag($langs->trans('ConvomailSaveTemplateHelp')).'">'.$langs->trans('ConvomailSaveTemplate').'</a>';
 print '</div>';
 print '</div>';
 print $form->buttonsSaveCancel('', 'Cancel', array(), true);
