@@ -266,20 +266,6 @@
 /* Save draft result, under the buttons of the compose page */
 .cm-save-status { margin-top: 6px; min-height: 1.2em; font-size: .92em; }
 .cm-save-status.error { color: var(--colortexterror, #a00); }
-/* Send with an arrow: the arrow opens Save draft and Save as template, upwards (the buttons end the page) */
-.cm-send-split { display: inline-flex; align-items: stretch; margin: 0 4px; white-space: nowrap; }
-/* !important: over core's marginleftonly / marginrightonly on Send */
-.cm-send-split input.button-save { margin-left: 0 !important; margin-right: 0 !important; border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.cm-send-more { position: relative; display: inline-flex; }
-.cm-send-more > summary { list-style: none; }
-.cm-send-more > summary::-webkit-details-marker { display: none; }
-/* The theme colours input.button only, so the arrow (no .button class: core's rule would outrank this one) takes Send's colours */
-.cm-send-split .cm-send-caret { display: inline-flex; align-items: center; min-width: 0; height: auto; margin: 3px 0; padding: 0 10px; cursor: pointer; background: var(--butactionbg, #a69944); color: var(--textbutaction, #fff); border: 0; border-left: 1px solid rgba(255, 255, 255, .45); border-radius: 0 4px 4px 0; }
-.cm-send-split .cm-send-caret:hover, .cm-send-more[open] > .cm-send-caret { box-shadow: 0 0 6px 1px rgba(50, 50, 50, .4); }
-.cm-send-menu { position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 20; display: flex; flex-direction: column; min-width: 190px; padding: 4px; text-align: left; background: var(--colorbackbody, #fff); border: 1px solid var(--colortopbordertitle1, #d8d8d8); border-radius: 6px; box-shadow: 0 4px 14px rgba(0, 0, 0, .15); }
-.cm-send-menuitem { border: 0; background: none; padding: 7px 10px; border-radius: 4px; color: var(--colortext, inherit); font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
-.cm-send-menuitem:hover, .cm-send-menuitem:focus-visible { background: var(--colorbacklinepairhover, rgba(0, 0, 0, .04)); }
-.cm-send-menuitem:disabled { opacity: .5; cursor: default; }
 .cm-ai-busy .cm-ai-status::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: cm-spin .8s linear infinite; vertical-align: -1px; }
 @keyframes cm-spin { to { transform: rotate(360deg); } }
 

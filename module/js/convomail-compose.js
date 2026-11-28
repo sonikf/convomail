@@ -810,21 +810,6 @@
 			return;	// the buttons post the form; the page then opens what was saved
 		}
 		var form = box.closest('form');
-		// The saves sit in the menu of Send's arrow: it closes once one is picked, on a click elsewhere or on Escape
-		var more = box.querySelector('.cm-send-more');
-		if (more) {
-			document.addEventListener('click', function (ev) {
-				if (more.open && !more.contains(ev.target)) {
-					more.open = false;
-				}
-			});
-			more.addEventListener('keydown', function (ev) {
-				if (ev.key === 'Escape' && more.open) {
-					more.open = false;
-					more.querySelector('summary').focus();
-				}
-			});
-		}
 		var show = function (lines, isError) {
 			status.textContent = '';
 			status.className = 'cm-save-status ' + (isError ? 'error' : 'opacitymedium');
@@ -855,12 +840,13 @@
 				data.set('cmajax', '1');
 				var buttons = box.querySelectorAll('button[name="cmsave"]');
 				buttons.forEach(function (b) { b.disabled = true; });
-				// Dolibarr's input feedback classes (theme input-feedback.css; nothing on older themes), on the arrow
-				// when the button is in its closed menu
+				// The items sit in core's dropdown (opened by core's handler): close it once one is picked, and show
+				// Dolibarr's input feedback classes (theme input-feedback.css; nothing on older themes) on its toggle
+				var holder = btn.closest('.dropdown-holder');
 				var shown = btn;
-				if (more && more.contains(btn)) {
-					more.open = false;
-					shown = more.querySelector('summary');
+				if (holder) {
+					holder.classList.remove('open');
+					shown = holder.querySelector('.dropdown-toggle') || btn;
 				}
 				var feedback = function (state) {
 					shown.classList.remove('processing-feedback', 'success-feedback', 'fail-feedback');
