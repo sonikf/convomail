@@ -29,7 +29,9 @@
 			texts = JSON.parse(link.getAttribute('data-texts') || '{}');
 		} catch (e) { /* the keys as text */ }
 		var t = function (key, arg) { return String(texts[key] || key).replace('%s', arg === undefined ? '' : arg); };
-		var interval = Math.max(60, parseInt(link.getAttribute('data-interval'), 10) || 120) * 1000;
+		// 0 = new-mail checks are off in the setup: count once per page load, no timer (the mailbox page's
+		// convomail:unread-refresh events still update the count)
+		var interval = (parseInt(link.getAttribute('data-interval'), 10) || 0) * 1000;
 		var preview = link.getAttribute('data-preview') === '1';
 		var data = null;
 		var failed = false;
@@ -40,7 +42,7 @@
 
 		function schedule() {
 			clearTimeout(timer);
-			if (!document.hidden) {
+			if (interval && !document.hidden) {
 				timer = setTimeout(function () { load(false); }, interval);
 			}
 		}
@@ -250,7 +252,7 @@
 		document.addEventListener('visibilitychange', function () {
 			if (document.hidden) {
 				clearTimeout(timer);
-			} else if (Date.now() - lastLoad >= interval) {
+			} else if (interval && Date.now() - lastLoad >= interval) {
 				load(false);
 			} else {
 				schedule();

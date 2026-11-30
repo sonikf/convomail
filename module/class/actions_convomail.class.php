@@ -91,7 +91,8 @@ class ActionsConvomail
 		$h .= '<div class="inline-block login_block_elem" style="padding: 0px; padding-right: 2px;">';
 		$h .= '<a class="cm-topunread login-dropdown-a nofocusvisible" href="'.dol_escape_htmltag(dol_buildpath('/convomail/mailbox.php', 1).'?role=inbox').'"';
 		$h .= ' data-url="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/unread.php', 1)).'" data-token="'.newToken().'"';
-		$h .= ' data-preview="'.(ConvomailUnread::preview($user) ? 1 : 0).'" data-interval="'.max(60, convomail_poll_interval() ?: 120).'"';
+		// 0 (checks off in setup) stays 0: the script then counts once per page load and starts no timer
+		$h .= ' data-preview="'.(ConvomailUnread::preview($user) ? 1 : 0).'" data-interval="'.(convomail_poll_interval() > 0 ? max(60, convomail_poll_interval()) : 0).'"';
 		$h .= ' data-settings="'.dol_escape_htmltag(dol_buildpath('/convomail/user_accounts.php', 1).'?id='.((int) $user->id).'#cm-unread-settings').'"';
 		$h .= ' data-texts="'.dol_escape_htmltag(json_encode($texts)).'" title="'.dol_escape_htmltag($texts['title']).'" aria-haspopup="true" aria-expanded="false">';
 		$h .= '<span class="fa fa-envelope atoplogin valignmiddle"></span><span class="cm-topunread-count" hidden></span></a>';
