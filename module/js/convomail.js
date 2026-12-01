@@ -936,6 +936,7 @@
 			// With checks off (interval 0) the machinery still runs, driven by the Get mail button alone
 			var getmail = qs('.cm-getmail', app);
 			var manual = false;
+			var nonewTimer = null;
 			if ((!interval && !getmail) || !url || !notice) {
 				return;
 			}
@@ -1100,6 +1101,7 @@
 					return;
 				}
 				var wasManual = manual;
+				var tookBaseline = false;
 				manual = false;
 				busy = true;
 				lastCheck = Date.now();
@@ -1168,6 +1170,7 @@
 							uidvalidity[acc] = a.uidvalidity;
 							if (since[acc] < 0) {
 								since[acc] = a.newest;	// first check of a search page: the baseline
+								tookBaseline = true;
 							} else if (a.new > 0) {
 								total += a.new;
 								newest[acc] = a.newest;
@@ -1195,10 +1198,13 @@
 						} else if (errors.length) {
 							// Some mailboxes of the Combined Inbox did not answer: say which, keep checking the others
 							showNotice(t('error', errors.join(' · ')), [], true);
-						} else if (wasManual) {
-							// A click with nothing new still answers, briefly
+						} else if (wasManual && !tookBaseline) {
+							// A click with nothing new still answers, briefly. A click that only took the baseline says
+							// nothing: it can't tell. The previous click's hide timer is cleared, or it would hide this
+							// answer early.
 							showNotice(t('nonew'), []);
-							setTimeout(function () {
+							clearTimeout(nonewTimer);
+							nonewTimer = setTimeout(function () {
 								var text = qs('.cm-notice-text', notice);
 								if (text && text.textContent === t('nonew')) {
 									hideNotice();
@@ -1241,8 +1247,24 @@
 					check();
 				});
 			}
-			// A search page has no baseline yet: take it soon
-			schedule(anyUnknown() ? 2000 : interval);
+			// A search page has no baseline yet: take it soon. With checks off, still take it once, when the page
+			// is first seen, or the first click could miss mail arrived since the page loaded and answer
+			// "No new mail."
+			if (interval) {
+				schedule(anyUnknown() ? 2000 : interval);
+			} else if (getmail && anyUnknown()) {
+				var baseline = function () {
+					if (!busy && !stopped && anyUnknown() && !document.hidden) {
+						check();
+					}
+				};
+				setTimeout(baseline, 2000);
+				document.addEventListener('visibilitychange', function () {
+					if (!document.hidden) {
+						baseline();
+					}
+				});
+			}
 		})();
 
 		function run(action, keys, extra) {
