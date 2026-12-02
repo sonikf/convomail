@@ -668,7 +668,12 @@ class ConvomailView
 		$h .= '<span class="cm-list-title">'.dol_escape_htmltag($label).'</span>';
 		$h .= '<span class="cm-list-count">'.dol_escape_htmltag($countlabel).'</span>';
 		$h .= '<span class="cm-list-tools">';
-		$h .= '<a class="cm-btn cm-iconbtn cm-list-refresh" href="'.dol_escape_htmltag($refreshurl).'" title="'.dol_escape_htmltag($langs->trans('ConvomailGetMailNow')).'"><span class="fas fa-sync-alt"></span></a>';
+		// Get mail, only when the new-mail checks are off (setup: never): one poll check in place, far cheaper than
+		// reloading the page (js/convomail.js). The link itself is the plain refresh, for when the script has not run.
+		if (convomail_poll_interval() === 0) {
+			$h .= '<a class="cm-btn cm-iconbtn cm-getmail" href="'.dol_escape_htmltag($refreshurl).'" title="'.dol_escape_htmltag($langs->trans('ConvomailGetMailNow')).'"><span class="fas fa-envelope-open-text"></span></a>';
+		}
+		$h .= '<a class="cm-btn cm-iconbtn cm-list-refresh" href="'.dol_escape_htmltag($refreshurl).'" title="'.dol_escape_htmltag($langs->trans('Refresh')).'"><span class="fas fa-sync-alt"></span></a>';
 		// Display: order, layout, density, pictures and contact mark of the rows, focus mode; remembered for the user
 		// (mailbox.php, action setdisplay)
 		$h .= '<form method="POST" action="'.dol_escape_htmltag(dol_buildpath('/convomail/mailbox.php', 1)).'" class="cm-display">';
@@ -767,6 +772,7 @@ class ConvomailView
 			'session' => $langs->transnoentitiesnoconv('ConvomailPollSession'),
 			'retry' => $langs->transnoentitiesnoconv('ConvomailPollRetry'),
 			'reload' => $langs->transnoentitiesnoconv('ConvomailPollReload'),
+			'nonew' => $langs->transnoentitiesnoconv('ConvomailNoNewMail'),
 			'dismiss' => $langs->transnoentitiesnoconv('CloseWindow'),
 		));
 	}

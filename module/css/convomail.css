@@ -38,6 +38,7 @@
 .cm-btn:hover { background: var(--cm-hover); border-color: var(--cm-border); }
 .cm-btn.cm-primary { border-color: var(--cm-accent); color: var(--cm-accent); }
 .cm-iconbtn { padding: 4px 6px; }
+.cm-getmail.cm-busy .fas { display: inline-block; animation: cm-spin .8s linear infinite; }
 .cm-sep { width: 1px; height: 18px; background: var(--cm-border); margin: 0 4px; }
 .cm-right { margin-left: auto; }
 .cm-view-toolbar a.cm-right:link, .cm-view-toolbar a.cm-right:visited { color: var(--cm-accent); }
