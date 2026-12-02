@@ -309,6 +309,40 @@ class ConvomailView
 	}
 
 	/**
+	 * Unsubscribe line of a mailing list email: one-click (RFC 8058) for who may organise the mailbox, else the list's
+	 * address in compose, else its web page
+	 *
+	 * @param  ConvomailAccount    $account   Account
+	 * @param  array<string,mixed> $message   fetchMessage() result
+	 * @param  bool                $canhandle The user may organise this mailbox
+	 * @return string                         HTML, '' if not a list email
+	 */
+	private static function unsubscribeLine(ConvomailAccount $account, array $message, $canhandle)
+	{
+		/** @var Translate $langs */
+		/** @var User $user */
+		global $langs, $user;
+
+		dol_include_once('/convomail/class/convomailunsubscribe.class.php');
+		$ways = ConvomailUnsubscribe::parse($message);
+		$mailto = ConvomailUnsubscribe::mailto($ways['mailto']);
+		$picto = img_picto('', 'fa-user-slash', 'class="pictofixedwidth"');
+		if ($ways['oneclick'] && $canhandle) {
+			$confirm = $langs->transnoentitiesnoconv('ConvomailUnsubscribeConfirm', ConvomailUnsubscribe::host($ways['https']));
+			$btn = '<button type="button" class="button small smallpaddingimp" data-cm-action="unsubscribe" data-confirm="'.dol_escape_htmltag($confirm).'">'.$picto.$langs->trans('ConvomailUnsubscribe').'</button>';
+		} elseif ($mailto && $user->hasRight('convomail', 'message', 'send') && $account->canSend($user)) {
+			$url = dol_buildpath('/convomail/compose.php', 1).'?'.http_build_query(array('accountid' => (int) $account->id, 'sendto' => $mailto['to'], 'subject' => $mailto['subject'] !== '' ? $mailto['subject'] : 'unsubscribe'));
+			$btn = '<a class="button buttongen small smallpaddingimp" href="'.dol_escape_htmltag($url).'" title="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailUnsubscribeByEmailHelp', $mailto['to'])).'">'.$picto.$langs->trans('ConvomailUnsubscribe').'</a>';
+		} elseif ($ways['https'] !== '') {
+			$title = $langs->transnoentitiesnoconv('ConvomailUnsubscribePageHelp', ConvomailUnsubscribe::host($ways['https']));
+			$btn = '<a class="button buttongen small smallpaddingimp" href="'.dol_escape_htmltag($ways['https']).'" target="_blank" rel="noopener noreferrer" title="'.dol_escape_htmltag($title).'">'.$picto.$langs->trans('ConvomailUnsubscribe').'</a>';
+		} else {
+			return '';
+		}
+		return '<div class="cm-unsubline">'.img_picto('', 'fa-newspaper', 'class="pictofixedwidth opacitymedium"').$langs->trans('ConvomailMailingList').' '.$btn.'</div>';
+	}
+
+	/**
 	 * The "Create" menu of the reading pane: the record kinds the user may create from this email, by group (who
 	 * the email is from). The sender's side comes first: a known supplier's email lists Supplier first.
 	 *
@@ -358,7 +392,7 @@ class ConvomailView
 			}
 		}
 		$h = '<span class="cm-createmenu">';
-		$h .= '<button type="button" class="cm-btn" data-cm-createmenu="1" aria-haspopup="menu" aria-expanded="false">'.img_picto('', 'fa-plus-circle', 'class="pictofixedwidth"').$langs->trans('ConvomailCreateMenu').' <span class="fas fa-caret-down"></span></button>';
+		$h .= '<button type="button" class="button small smallpaddingimp" data-cm-createmenu="1" aria-haspopup="menu" aria-expanded="false">'.img_picto('', 'fa-plus-circle', 'class="pictofixedwidth"').$langs->trans('ConvomailCreateMenu').' <span class="fas fa-caret-down"></span></button>';
 		$h .= '<span class="cm-menu" role="menu" hidden>'.$items.'</span></span>';
 		return $h;
 	}
@@ -955,6 +989,11 @@ class ConvomailView
 		}
 		$h .= '</div>';
 
+		// Mailing list: unsubscribe (not offered in Junk, where it would confirm the address to a spammer)
+		if (!$notamail && $role !== 'junk') {
+			$h .= self::unsubscribeLine($account, $message, $canhandle);
+		}
+
 		if ($notamail) {
 			// What to do with it, as the record suggestions and logging below are left out
 			$h .= '<div class="cm-hint">'.img_picto('', $role === 'drafts' ? 'fa-pen' : 'fa-file-alt', 'class="pictofixedwidth opacitymedium"');
@@ -978,10 +1017,10 @@ class ConvomailView
 				}
 				$contacturl = DOL_URL_ROOT.'/contact/card.php?'.http_build_query($params);
 				$label = $known ? dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailAddContactTo', $known['name'])) : $langs->trans('ConvomailAddContactPick');
-				$actions .= ' <a class="cm-btn cm-primary" href="'.dol_escape_htmltag($contacturl).'">'.img_picto('', 'contact', 'class="pictofixedwidth"').$label.'</a>';
+				$actions .= ' <a class="button buttongen small smallpaddingimp" href="'.dol_escape_htmltag($contacturl).'">'.img_picto('', 'contact', 'class="pictofixedwidth"').$label.'</a>';
 			}
 			if ($cancompany) {
-				$actions .= ' <a class="cm-btn cm-primary" href="'.dol_escape_htmltag(self::newThirdPartyUrl($account, $folder, $uid, $person)).'">'.img_picto('', 'company', 'class="pictofixedwidth"').$langs->trans('ConvomailCreateThirdParty').'</a>';
+				$actions .= ' <a class="button buttongen small smallpaddingimp" href="'.dol_escape_htmltag(self::newThirdPartyUrl($account, $folder, $uid, $person)).'">'.img_picto('', 'company', 'class="pictofixedwidth"').$langs->trans('ConvomailCreateThirdParty').'</a>';
 			}
 			if ($actions !== '') {
 				$h .= '<div class="cm-unknownline">'.img_picto('', 'fa-user-plus', 'class="pictofixedwidth opacitymedium"');
@@ -1011,21 +1050,34 @@ class ConvomailView
 					$p = $resolver->projects[$res['projectid']];
 					$h .= self::projectBadge($res['projectid'], $p, $res['strength'] === ConvomailProjectResolver::SUGGESTED).' ';
 					$links = self::defaultLinks($db, $message, $myemails, $res['socid']);
-					$h .= '<button type="button" class="cm-btn cm-primary" data-cm-action="log" data-projectid="'.((int) $res['projectid']).'" data-socid="'.((int) $links['socid']).'" data-contactids="'.dol_escape_htmltag(implode(',', $links['contactids'])).'">'.img_picto('', 'action', 'class="pictofixedwidth"').$langs->trans('ConvomailLogToProject', dol_escape_htmltag($p['ref'])).'</button> ';
+					$h .= '<button type="button" class="button small smallpaddingimp" data-cm-action="log" data-projectid="'.((int) $res['projectid']).'" data-socid="'.((int) $links['socid']).'" data-contactids="'.dol_escape_htmltag(implode(',', $links['contactids'])).'">'.img_picto('', 'action', 'class="pictofixedwidth"').$langs->trans('ConvomailLogToProject', dol_escape_htmltag($p['ref'])).'</button> ';
 				}
-				$h .= '<a class="cm-btn" href="'.dol_escape_htmltag($pageurl.'&action=log&token='.newToken()).'">'.$langs->trans('ConvomailLogTo').'</a>';
+				$h .= '<a class="button buttongen small smallpaddingimp" href="'.dol_escape_htmltag($pageurl.'&action=log&token='.newToken()).'">'.$langs->trans('ConvomailLogTo').'</a>';
 			}
 			$h .= '</div>';
+		}
+
+		// Records core's Email Collector already made from this email: open them rather than create them again
+		if (!$notamail && !empty($message['msgid'])) {
+			/** @var DoliDB $db */
+			$created = (new ConvomailTargets($db))->createdFromEmail($message['msgid'], $user);
+			if (!empty($created)) {
+				$h .= '<div class="cm-collectedline">'.img_picto('', 'fa-check-double', 'class="pictofixedwidth opacitymedium"').$langs->trans('ConvomailCreatedFromEmail');
+				foreach ($created as $c) {
+					$h .= ' <a href="'.dol_escape_htmltag(ConvomailTargets::cardUrl($c['type'], (int) $c['object']->id)).'">'.img_picto('', ConvomailTargets::types()[$c['type']]['picto'], 'class="pictofixedwidth"').dol_escape_htmltag(ConvomailTargets::label($c['type'], $c['object'])).'</a>';
+				}
+				$h .= '</div>';
+			}
 		}
 
 		// File the attachments on a record, or create a record from the email: a panel opens under this line
 		// (ajax/record.php, js/convomail.js), always submitted by the user
 		$recordlinks = '';
 		if (!empty($attachments) && getDolGlobalInt('CONVOMAIL_TOOL_FILE')) {
-			$recordlinks .= '<button type="button" class="cm-btn" data-cm-record="file">'.img_picto('', 'fa-paperclip', 'class="pictofixedwidth"').$langs->trans('ConvomailFileAttachments').'</button>';
+			$recordlinks .= '<button type="button" class="button small smallpaddingimp" data-cm-record="file">'.img_picto('', 'fa-paperclip', 'class="pictofixedwidth"').$langs->trans('ConvomailFileAttachments').'</button>';
 		}
 		if (getDolGlobalInt('CONVOMAIL_TOOL_LINK') && isModEnabled('agenda') && empty($user->socid)) {
-			$recordlinks .= '<button type="button" class="cm-btn" data-cm-record="link">'.img_picto('', 'fa-link', 'class="pictofixedwidth"').$langs->trans('ConvomailLinkToRecordButton').'</button>';
+			$recordlinks .= '<button type="button" class="button small smallpaddingimp" data-cm-record="link">'.img_picto('', 'fa-link', 'class="pictofixedwidth"').$langs->trans('ConvomailLinkToRecordButton').'</button>';
 		}
 		$recordlinks .= self::createMenu($db, $user, $message, $matched);
 		if ($recordlinks !== '' && !$notamail) {
