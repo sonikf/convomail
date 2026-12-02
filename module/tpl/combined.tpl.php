@@ -250,7 +250,7 @@ foreach ($boxes as $id => $acc) {
 	print '</optgroup>';
 }
 print '</select>';
-print '<button type="button" class="cm-btn cm-markall" data-cm-markall="1">'.img_picto('', 'fa-check-double', 'class="pictofixedwidth"').$langs->trans('ConvomailCombinedMarkAll').'</button>';
+print '<button type="button" class="button smallpaddingimp cm-markall" data-cm-markall="1">'.img_picto('', 'fa-check-double', 'class="pictofixedwidth"').$langs->trans('ConvomailCombinedMarkAll').'</button>';
 print '<form method="GET" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'" class="cm-search" data-searching="'.dol_escape_htmltag($langs->trans('ConvomailSearching')).'">';
 print '<input type="hidden" name="view" value="combined">';
 // The box shows the free words; the filters are in the Filter panel
