@@ -1,4 +1,5 @@
 /* Copyright (C) 2026 DPG Supply - convomail mailbox
+ * Copyright (C) 2026 Nick Fragoulis
  * Three panes: folders | list | reading pane. Uses Dolibarr theme variables so light and dark themes both work.
  */
 
@@ -203,8 +204,14 @@
 	.cm-folders .convomail-switcher { flex: 1 1 0; min-width: 0; margin: 0; }
 	.cm-folders .cm-account { width: 100% !important; }
 	.cm-compose { flex: 0 0 auto; padding: 6px 14px; }
-	.cm-folderlist { flex: 1 1 100%; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+	/* contain: its folders must not widen the page (Dolibarr's content column grows to its content beside the left menu) */
+	.cm-folderlist { flex: 1 1 100%; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; contain: inline-size; }
 	.cm-folderlist::-webkit-scrollbar { display: none; }
+	/* Faded edges where more folders are (js/convomail.js, bindFolderRow) */
+	.cm-folderlist.cm-more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+	.cm-folderlist.cm-more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+	.cm-folderlist.cm-more-left.cm-more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+	.cm-folderlist.cm-grabbing { cursor: grabbing; user-select: none; }
 	.cm-folderlist a.cm-folder, .cm-folderlist.cm-has-tree a.cm-folder { flex: 0 0 auto; gap: 6px; padding: 6px 12px; border: 1px solid var(--cm-border); border-radius: 16px; }
 	.cm-folderlist a.cm-folder.cm-folder-hidden { display: flex !important; }
 	.cm-folder-name { overflow: visible; }
@@ -304,7 +311,7 @@
 
 /* From this email: file attachments, create a record (record.php) */
 .cm-recordline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 16px 6px; font-size: .92em; }
-.cm-recordline .cm-btn.cm-active { background: var(--cm-selected); border-color: var(--cm-accent); color: var(--cm-accent); }
+.cm-recordline .button.cm-active { background: var(--cm-selected); border-color: var(--cm-accent); color: var(--cm-accent); }
 .cm-createmenu { position: relative; display: inline-block; }
 .cm-menu { position: absolute; z-index: 30; left: 0; top: 100%; min-width: 200px; padding: 4px 0; background: var(--colorbackbody, #fff); border-radius: 4px; box-shadow: 0 3px 12px rgba(0, 0, 0, .2); }
 .cm-menu[hidden] { display: none; }
@@ -349,6 +356,11 @@
 .cm-open-no { color: var(--cm-muted); opacity: .7; }
 .cm-open-count { font-size: .8em; font-weight: 600; }
 .cm-openline { margin: 2px 16px 4px; font-size: .92em; }
+/* Dolibarr buttons (class button) in the reading pane's lines: the line's gap spaces them */
+.cm-recordline .button, .cm-unsubline .button, .cm-collectedline .button, .cm-unknownline .button, .cm-projectline .button { margin: 0; }
+/* The other lines are .92em; core's small is .85em of its line */
+.cm-projectline .button.small { font-size: calc(.85em * .92); }
+.cm-collectedline, .cm-unsubline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 16px; font-size: .92em; }
 .cm-rp-msgs:not(:empty) { margin-top: 8px; }
 .cm-rp-msgs .error, .cm-rp-msgs .warning { margin: 4px 0; padding: 4px 8px; }
 .cm-rp-read { margin-top: 8px; }
@@ -404,7 +416,6 @@
 .cm-folderlist a.cm-folder-sub { padding-left: 16px; }
 .cm-row-mailbox { display: inline-block; max-width: 11em; margin-right: 6px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--cm-border); color: var(--cm-muted); font-size: .8em; font-weight: 400; line-height: 1.5; vertical-align: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cm-combined-error { margin: 6px 8px 0; padding: 6px 10px; font-size: .9em; }
-.cm-markall { color: var(--cm-accent); }
 
 /* Message list design (PR 6): list head, date headings, pictures, marks, row buttons, densities, focus mode */
 /* Rows in the text colour, not the link one (the theme's link blue on every row was hard to read, mostly in dark mode) */
