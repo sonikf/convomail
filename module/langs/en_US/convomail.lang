@@ -733,3 +733,16 @@ ConvomailLeavingDeletedLog = Mailbox %s (account %s) deleted at the end of its d
 ConvomailCronDeleteLeaving = Delete the mailboxes of users who left
 ConvomailCronDeleteLeavingHelp = Deletes each mailbox marked "Employee leaving" once its period is over
 ConvomailDateDelete = Deletion date
+
+# Reading pane: records the Email Collector made from the email (ConvomailTargets::createdFromEmail())
+ConvomailCreatedFromEmail = Already created from this email:
+
+# Reading pane: unsubscribe from a mailing list (ConvomailUnsubscribe)
+ConvomailMailingList = This email comes from a mailing list.
+ConvomailUnsubscribe = Unsubscribe
+ConvomailUnsubscribeConfirm = Unsubscribe this mailbox from the list? Dolibarr sends the request to %s.
+ConvomailUnsubscribeByEmailHelp = Prepares an email to %s asking to be removed from the list
+ConvomailUnsubscribePageHelp = Opens the unsubscribe page of %s in a new tab
+ConvomailUnsubscribed = Unsubscribe request accepted by %s. Further emails may still arrive for a few days.
+ConvomailUnsubscribeFailed = %s did not accept the unsubscribe request. Use the link in the email instead.
+ConvomailUnsubscribeNone = This email offers no one-click unsubscribe.
