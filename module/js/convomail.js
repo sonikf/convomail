@@ -1827,10 +1827,14 @@
 				ev.preventDefault();
 				var action = btn.getAttribute('data-cm-action');
 				var extra = {};
+				if (btn.hasAttribute('data-confirm') && !window.confirm(btn.getAttribute('data-confirm'))) {
+					return;
+				}
 				if (action === 'log') {
 					extra = { projectid: btn.getAttribute('data-projectid'), socid: btn.getAttribute('data-socid'), contactids: btn.getAttribute('data-contactids') || '' };
 				}
-				run(action, action === 'log' ? [currentKey()] : openAndTicked(), extra);
+				// Logging and unsubscribing act on the open message only
+				run(action, (action === 'log' || action === 'unsubscribe') ? [currentKey()] : openAndTicked(), extra);
 				return;
 			}
 			if (ev.target.closest('[data-cm-showimages]')) {
@@ -1938,7 +1942,84 @@
 		if (activeFolder && activeFolder.parentNode.scrollWidth > activeFolder.parentNode.clientWidth) {
 			activeFolder.parentNode.scrollLeft = activeFolder.offsetLeft - activeFolder.parentNode.offsetLeft - 16;
 		}
+		var folderRow = qs('.cm-folderlist', app);
+		if (folderRow) {
+			bindFolderRow(folderRow);
+		}
 	});
+
+	/**
+	 * The folder row of narrow screens: a finger scrolls it natively; the mouse wheel and a mouse drag scroll it too,
+	 * and faded edges show where more folders are
+	 */
+	function bindFolderRow(row) {
+		var start = null;
+		var moved = false;
+		// Only while it is the sideways row (css/convomail.css, phones); a column on wider screens
+		function sideways() {
+			return window.getComputedStyle(row).overflowX === 'auto' && row.scrollWidth > row.clientWidth + 1;
+		}
+		function edges() {
+			var on = sideways();
+			row.classList.toggle('cm-more-left', on && row.scrollLeft > 2);
+			row.classList.toggle('cm-more-right', on && row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+		}
+		row.addEventListener('scroll', edges, { passive: true });
+		window.addEventListener('resize', edges);
+		edges();
+		row.addEventListener('wheel', function (ev) {
+			if (!sideways() || Math.abs(ev.deltaX) >= Math.abs(ev.deltaY)) {
+				return;
+			}
+			ev.preventDefault();
+			row.scrollLeft += ev.deltaY;
+		}, { passive: false });
+		row.addEventListener('pointerdown', function (ev) {
+			if (ev.pointerType !== 'mouse' || ev.button !== 0 || !sideways()) {
+				return;
+			}
+			start = { x: ev.clientX, y: ev.clientY, left: row.scrollLeft, id: ev.pointerId };
+			moved = false;
+		});
+		row.addEventListener('pointermove', function (ev) {
+			if (!start || ev.pointerId !== start.id) {
+				return;
+			}
+			var dx = ev.clientX - start.x;
+			start.lx = ev.clientX;
+			start.ly = ev.clientY;
+			if (!moved && Math.abs(dx) > 5) {
+				moved = true;
+				row.setPointerCapture(ev.pointerId);
+				row.classList.add('cm-grabbing');
+			}
+			if (moved) {
+				row.scrollLeft = start.left - dx;
+			}
+		});
+		function end() {
+			start = null;
+			row.classList.remove('cm-grabbing');
+		}
+		row.addEventListener('pointerup', end);
+		row.addEventListener('pointercancel', end);
+		// A folder that can be moved is draggable: a sideways drag scrolls the row, one started downwards moves it.
+		// dragstart carries the press position, so the direction comes from the last move before it
+		row.addEventListener('dragstart', function (ev) {
+			if (start && Math.abs((start.lx || start.x) - start.x) >= Math.abs((start.ly || start.y) - start.y)) {
+				ev.preventDefault();
+				ev.stopPropagation();
+			}
+		}, true);
+		// A drag is not a click on the folder it ends on
+		row.addEventListener('click', function (ev) {
+			if (moved) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				moved = false;
+			}
+		}, true);
+	}
 
 	/**
 	 * Resizable mailbox: the folder and list columns (handles between the columns) and the height of the
@@ -2090,6 +2171,9 @@
 			var btn = ev.target.closest('[data-cm-action]');
 			if (btn && btn.tagName !== 'SELECT') {
 				ev.preventDefault();
+				if (btn.hasAttribute('data-confirm') && !window.confirm(btn.getAttribute('data-confirm'))) {
+					return;
+				}
 				send(btn.getAttribute('data-cm-action'), btn.dataset);
 			}
 			if (ev.target.closest('[data-cm-showimages]')) {
@@ -2142,6 +2226,8 @@
 				.then(function (res) {
 					if (!res.ok) {
 						notify(res.error || 'Error', false);
+					} else if (action === 'unsubscribe') {
+						notify(res.message, true);
 					} else if (res.removed && res.removed.length || action === 'unread') {
 						window.location.href = view.getAttribute('data-list');
 					} else {
