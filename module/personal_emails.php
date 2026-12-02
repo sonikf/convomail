@@ -79,7 +79,8 @@ $gdpr = new ConvomailGdpr($db);
  * Actions
  */
 
-if ($action === 'export') {
+// POST only: core checks the token on every POST, not on a GET "export" below CSRF level 3
+if ($action === 'export' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	$zip = $gdpr->export($type, (int) $object->id, $label);
 	if ($zip === '') {
 		setEventMessages($langs->trans('ConvomailGdprExportFailed'), array($gdpr->error), 'errors');
@@ -153,8 +154,7 @@ if ($action === 'erase') {
 }
 
 print '<div class="tabsAction">';
-// Export stays a POST: it discloses personal data and writes an audit record, and core accepts a GET action without
-// a token below MAIN_SECURITY_CSRF_WITH_TOKEN level 3
+// Export is a POST (its handler refuses GET): it discloses personal data and writes an audit record
 if ($count > 0) {
 	print '<form method="POST" action="'.dol_escape_htmltag($selfurl).'" class="inline-block">';
 	print '<input type="hidden" name="token" value="'.newToken().'">';
