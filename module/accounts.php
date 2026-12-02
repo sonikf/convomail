@@ -266,11 +266,11 @@ if ($action == 'create' || ($action == 'edit' && $account->id > 0)) {
 	print convomail_filing_explanation();
 
 	print '<div class="tabsAction">';
-	print '<a class="butAction" href="'.dol_escape_htmltag($cardurl.'&action=edit&token='.newToken()).'">'.$langs->trans('Modify').'</a>';
-	print '<a class="butAction" href="'.dol_escape_htmltag($cardurl.'&action=test&token='.newToken()).'">'.$langs->trans('ConvomailTestConnection').'</a>';
+	print dolGetButtonAction('', $langs->trans('Modify'), 'default', $cardurl.'&action=edit&token='.newToken());
+	print dolGetButtonAction('', $langs->trans('ConvomailTestConnection'), 'default', $cardurl.'&action=test&token='.newToken());
 	// Back to its only user's own mailbox: only when exactly one user, and no group, has access
 	print dolGetButtonAction($langs->trans('ConvomailMakePersonalOneUser'), $langs->trans('ConvomailMakePersonal'), 'default', $cardurl.'&action=makepersonal&token='.newToken(), '', $account->onlyUser() > 0);
-	print '<a class="butActionDelete" href="'.dol_escape_htmltag($cardurl.'&action=delete&token='.newToken()).'">'.$langs->trans('Delete').'</a>';
+	print dolGetButtonAction($langs->trans('Delete'), $langs->trans('Delete'), 'delete', $cardurl.'&action=delete&token='.newToken());
 	print '</div>';
 
 	// Access
@@ -298,7 +298,7 @@ if ($action == 'create' || ($action == 'edit' && $account->id > 0)) {
 		print $form->selectarray('level', $levels, $grant['level'], 0, 0, 0, 'onchange="this.form.submit()"', 0, 0, 0, '', 'minwidth200');
 		print '</form></td><td class="right">';
 		print '<form method="POST" action="'.dol_escape_htmltag($cardurl).'" class="inline-block">'.$hidden.'<input type="hidden" name="action" value="revoke">';
-		print '<button type="submit" class="button smallpaddingimp button-cancel">'.$langs->trans('ConvomailAccessRemove').'</button></form>';
+		print '<button type="submit" class="button smallpaddingimp buttonDelete">'.$langs->trans('ConvomailAccessRemove').'</button></form>';
 		print '</td></tr>';
 	}
 	// Give access: to a user, or to a user group (each of its users, now and later)

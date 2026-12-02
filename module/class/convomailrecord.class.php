@@ -331,9 +331,9 @@ class ConvomailRecord
 		if (empty($blocks)) {
 			$label = $langs->trans($button);
 			$anyway = $langs->trans($button.'Anyway');
-			$h .= '<button type="submit" class="button small cm-rp-submit" data-label="'.dol_escape_htmltag($label).'" data-label-anyway="'.dol_escape_htmltag($anyway).'"'.(!empty($warns) ? ' data-warned="1"' : '').'>'.(!empty($warns) ? $anyway : $label).'</button>';
+			$h .= '<button type="submit" class="button smallpaddingimp cm-rp-submit" data-label="'.dol_escape_htmltag($label).'" data-label-anyway="'.dol_escape_htmltag($anyway).'"'.(!empty($warns) ? ' data-warned="1"' : '').'>'.(!empty($warns) ? $anyway : $label).'</button>';
 		}
-		$h .= '<button type="button" class="button small button-cancel" data-cm-rp-close="1">'.$langs->trans(empty($blocks) ? 'Cancel' : 'CloseWindow').'</button>';
+		$h .= '<button type="button" class="button smallpaddingimp button-cancel" data-cm-rp-close="1">'.$langs->trans(empty($blocks) ? 'Cancel' : 'CloseWindow').'</button>';
 		if ($hint !== '') {
 			$h .= '<span class="opacitymedium cm-rp-hint">'.$langs->trans($hint).'</span>';
 		}

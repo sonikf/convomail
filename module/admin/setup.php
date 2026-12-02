@@ -295,7 +295,7 @@ if ($tab === 'settings') {
 	print convomail_setup_row($langs->trans('DebugMode'), $langs->trans('DebugModeDesc'), ajax_constantonoff('CONVOMAIL_DEBUG_MODE'));
 	print '</table></div>';
 
-	print '<div class="center"><input type="submit" class="button button-save" value="'.$langs->trans('Save').'"></div>';
+	print $form->buttonsSaveCancel('Save', '');
 	print '</form>';
 } elseif ($tab === 'tools') {
 	// "From this email" tools of the reading pane: an admin can hide those not used here (they save at once)
@@ -335,7 +335,7 @@ if ($tab === 'settings') {
 	print convomail_setup_row($langs->trans('ConvomailOpenOwnNetworks'), $langs->trans('ConvomailOpenOwnNetworksDesc', ConvomailTracker::LOGIN_IP_DAYS),
 		'<textarea name="'.ConvomailTracker::SETTING_OWN_NETWORKS.'" rows="3" class="quatrevingtpercent">'.dol_escape_htmltag(implode("\n", ConvomailTracker::networkPatterns(getDolGlobalString(ConvomailTracker::SETTING_OWN_NETWORKS))), 0, 1).'</textarea>', 'tdtop');
 	print '</table></div>';
-	print '<div class="center"><input type="submit" class="button button-save" value="'.$langs->trans('Save').'"></div>';
+	print $form->buttonsSaveCancel('Save', '');
 	print '</form>';
 } else {
 	// Sign in with Google / Microsoft 365: which core OAuth app (Home > Setup > OAuth) each provider uses
@@ -352,7 +352,7 @@ if ($tab === 'settings') {
 	print convomail_setup_row($langs->trans('ConvomailOAuthRedirectUri'), $langs->trans('ConvomailOAuthRedirectUriDesc'),
 		'<input type="text" class="quatrevingtpercent" readonly value="'.dol_escape_htmltag(ConvomailOAuth::redirectUri()).'" onclick="this.select()">');
 	print '</table></div>';
-	print '<div class="center"><input type="submit" class="button button-save" value="'.$langs->trans('Save').'"></div>';
+	print $form->buttonsSaveCancel('Save', '');
 	print '</form>';
 }
 

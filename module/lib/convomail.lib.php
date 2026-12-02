@@ -929,7 +929,7 @@ function convomail_filing_cell(ConvomailAccount $account, User $user, $formurl, 
 		return $out;
 	}
 	$st = $collector->status($account);
-	$button = function ($action, $label, $help, $primary = false) use ($formurl, $account, $hidden) {
+	$button = function ($action, $label, $help) use ($formurl, $account, $hidden) {
 		$more = '';
 		foreach ($hidden as $name => $value) {
 			$more .= '<input type="hidden" name="'.dol_escape_htmltag($name).'" value="'.dol_escape_htmltag((string) $value).'">';
@@ -937,7 +937,7 @@ function convomail_filing_cell(ConvomailAccount $account, User $user, $formurl, 
 		return '<form method="POST" action="'.dol_escape_htmltag($formurl)
 			.'" class="inline-block"><input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="'.$action
 			.'"><input type="hidden" name="accountid" value="'.((int) $account->id).'">'.$more
-			.'<button type="submit" class="button smallpaddingimp classfortooltip'.($primary ? '' : ' button-cancel').'" title="'.dol_escape_htmltag($help).'">'.dol_escape_htmltag($label).'</button></form>';
+			.'<button type="submit" class="button smallpaddingimp classfortooltip" title="'.dol_escape_htmltag($help).'">'.dol_escape_htmltag($label).'</button></form>';
 	};
 
 	if (!$st['on']) {
@@ -973,8 +973,8 @@ function convomail_filing_cell(ConvomailAccount $account, User $user, $formurl, 
 	}
 	if ($account->canManage($user)) {
 		$out .= '<div class="paddingtop">'.($st['on']
-			? $button('filing_run', $langs->trans('ConvomailFilingRunNow'), $langs->transnoentitiesnoconv('ConvomailFilingRunNowHelp'), true).' '.$button('filing_off', $langs->trans('ConvomailFilingTurnOff'), $langs->transnoentitiesnoconv('ConvomailFilingTurnOffHelp'))
-			: $button('filing_on', $langs->trans('ConvomailFilingTurnOn'), $langs->transnoentitiesnoconv('ConvomailFilingTurnOnHelp'), true));
+			? $button('filing_run', $langs->trans('ConvomailFilingRunNow'), $langs->transnoentitiesnoconv('ConvomailFilingRunNowHelp')).' '.$button('filing_off', $langs->trans('ConvomailFilingTurnOff'), $langs->transnoentitiesnoconv('ConvomailFilingTurnOffHelp'))
+			: $button('filing_on', $langs->trans('ConvomailFilingTurnOn'), $langs->transnoentitiesnoconv('ConvomailFilingTurnOnHelp')));
 		if ($user->admin) {
 			foreach ($st['collectors'] as $c) {
 				$out .= ' <a class="classfortooltip" href="'.DOL_URL_ROOT.'/admin/emailcollector_card.php?id='.((int) $c['id']).'" title="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailFilingCollectorCard')).'">'.img_picto('', 'fa-cog').'</a>';
@@ -1121,7 +1121,7 @@ function convomail_read_reason_page($db, $user, $accountid)
 	print '<input type="hidden" name="backtopage" value="'.dol_escape_htmltag($here).'">';
 	print '<table class="border centpercent"><tr><td class="titlefield fieldrequired">'.$langs->trans('ConvomailReadReason').'</td>';
 	print '<td><textarea name="readreason" rows="3" class="quatrevingtpercent" maxlength="250" required minlength="5"></textarea></td></tr></table>';
-	print '<div class="center margintoponly"><input type="submit" class="button button-save" value="'.dol_escape_htmltag($langs->trans('ConvomailReadReasonContinue')).'">';
+	print '<div class="center margintoponly"><input type="submit" class="button button-save disableonsubmit" value="'.dol_escape_htmltag($langs->trans('ConvomailReadReasonContinue')).'">';
 	print ' <a class="button button-cancel" href="'.dol_escape_htmltag(dol_buildpath('/convomail/mailbox.php', 1)).'">'.$langs->trans('Cancel').'</a></div>';
 	print '</form>';
 	llxFooter();
