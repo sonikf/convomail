@@ -439,7 +439,6 @@ ConvomailAlreadyLinkedHere = The email was already linked to this record.
 ConvomailLinkedElsewhereTick = The email is linked to another record. Tick "Move it to the record chosen below" to link it here instead.
 ConvomailNotYourEvent = Only the event's owner, or a user who may change everyone's events, can move its link.
 ConvomailLinkedTo = Email linked to %s.
-ConvomailNotOpenedYet = Not opened yet
 ConvomailOpenedOnce = Opened on %s
 ConvomailOpenedTimes = Opened %s times, first on %s, last on %s
 ConvomailOpensApproximate = approximate: mail apps that block images don't report opens, and Apple Mail can load images without anyone reading. Views by your team and security scanners are not counted

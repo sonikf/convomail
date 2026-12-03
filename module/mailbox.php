@@ -334,7 +334,7 @@ print $form->selectarray('accountid', $options, $account->id, 0, 0, 0, '', 0, 0,
 print '</form>';
 $cansend = (bool) $user->hasRight('convomail', 'message', 'send');
 if ($cansend) {
-	print '<a class="cm-compose" href="'.dol_buildpath('/convomail/compose.php', 1).'?accountid='.((int) $account->id).'">'.img_picto('', 'fa-pen', 'class="pictofixedwidth"').$langs->trans('ComposeEmail').'</a>';
+	print '<a class="cm-compose" href="'.dol_escape_htmltag(dol_buildpath('/convomail/compose.php', 1).'?accountid='.((int) $account->id).'&backtopage='.urlencode(dol_buildpath('/convomail/mailbox.php', 1).'?accountid='.((int) $account->id).'&folder='.urlencode((string) $folder))).'">'.img_picto('', 'fa-pen', 'class="pictofixedwidth"').$langs->trans('ComposeEmail').'</a>';
 }
 $hastree = false;
 foreach ($folders as $f) {

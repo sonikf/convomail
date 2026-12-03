@@ -21,7 +21,7 @@
  * \ingroup convomail
  * \brief   Compose, reply and send through the user's own mailbox; the sent message is logged to the agenda
  *
- * GET parameters (all optional): socid, contactid, projectid, origin + originid, replyto (agenda event id), accountid,
+ * GET parameters (all optional): socid, contactid, projectid, origin + originid, replyto (agenda event id), accountid, backtopage,
  * and a message of a mailbox (srcaccountid, folder, uid) with mode: reply, replyall, forward, draft (edit a draft),
  * template (a new email from a template of the mailbox's Templates folder) or asnew (a new email from a copy of the
  * message)
@@ -80,6 +80,27 @@ $langs->loadLangs(array('convomail@convomail', 'mails', 'companies', 'projects',
 
 $action    = GETPOST('action', 'aZ09');
 $cancel    = GETPOST('cancel', 'alpha');
+// The page the email was started from, for Cancel and after sending: a path of this site only (GETPOST() takes
+// out the scheme and host of a full URL, which would leave a relative path that leads nowhere)
+$backtopage = GETPOST('backtopage', 'alpha');
+if (!preg_match('#^/(?![/\\\\])#', $backtopage)) {
+	$backtopage = '';
+}
+// Not given (the menu, an email link of a message): the page of this site the form was opened from, as the browser
+// tells it (Dolibarr's Referrer-Policy is same-origin), kept in the form from then on
+if ($backtopage === '' && $action == '' && !empty($_SERVER['HTTP_REFERER'])) {
+	$referer = parse_url((string) $_SERVER['HTTP_REFERER']);
+	$refpath = (string) ($referer['path'] ?? '');
+	if (!empty($referer['host']) && strcasecmp((string) $referer['host'], (string) parse_url('//'.($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST)) === 0
+		&& preg_match('#^/(?![/\\\\])#', $refpath) && basename($refpath) !== 'compose.php') {
+		$backtopage = $refpath.(isset($referer['query']) ? '?'.$referer['query'] : '');
+	}
+}
+// Neither (a browser's email link handler): from what the page was opened with only, so a third party the form
+// picks itself (from the address) or the user picks later never sends Cancel to that third party's events
+if ($backtopage === '' && $action == '') {
+	$backtopage = convomail_back_url(GETPOSTINT('socid'), GETPOSTINT('projectid'), GETPOSTINT('replyto'), GETPOSTINT('accountid'));
+}
 $socid     = GETPOSTINT('socid');
 $contactid = GETPOSTINT('contactid');
 $projectid = GETPOSTINT('projectid');
@@ -182,25 +203,27 @@ $draftfolder = GETPOSTISSET('draftuid') ? GETPOST('draftfolder', 'restricthtml')
 $draftuid = GETPOSTISSET('draftuid') ? GETPOSTINT('draftuid') : ($mode === 'draft' ? $srcuid : 0);
 
 /**
- * Where to go after sending or cancelling
+ * Where to go after sending or cancelling, when the page the email was started from is not known
  *
  * @param  int    $socid     Third party
  * @param  int    $projectid Project
  * @param  int    $eventid   Agenda event
+ * @param  int    $accountid Mail account the email is sent from
  * @return string            URL
  */
-function convomail_back_url($socid, $projectid, $eventid = 0)
+function convomail_back_url($socid, $projectid, $eventid = 0, $accountid = 0)
 {
-	if ($socid > 0) {
-		return DOL_URL_ROOT.'/societe/messaging.php?socid='.((int) $socid);
-	}
 	if ($projectid > 0) {
-		return DOL_URL_ROOT.'/projet/messaging.php?id='.((int) $projectid);
+		return dol_buildpath('/convomail/project_emails.php', 1).'?id='.((int) $projectid);
+	}
+	if ($socid > 0) {
+		return DOL_URL_ROOT.'/societe/card.php?socid='.((int) $socid);
 	}
 	if ($eventid > 0) {
 		return DOL_URL_ROOT.'/comm/action/card.php?id='.((int) $eventid);
 	}
-	return DOL_URL_ROOT.'/comm/action/list.php';
+	// An email written from nowhere in particular: back to the mailbox
+	return dol_buildpath('/convomail/mailbox.php', 1).($accountid > 0 ? '?accountid='.((int) $accountid) : '');
 }
 
 
@@ -454,7 +477,7 @@ if ($cancel) {
 		header('Location: '.dol_buildpath('/convomail/message.php', 1).'?accountid='.((int) $accountid).'&folder='.urlencode($srcfolder).'&uid='.((int) $srcuid));
 		exit;
 	}
-	header('Location: '.convomail_back_url($socid, $projectid, $replyto));
+	header('Location: '.($backtopage !== '' ? $backtopage : convomail_back_url($socid, $projectid, $replyto, $accountid)));
 	exit;
 }
 
@@ -768,7 +791,7 @@ if (in_array($action, array('send', 'savedraft'), true)) {
 				setEventMessages($langs->trans('DocBrowserSentAsLinks', $linkedcount), null, 'warnings');
 			}
 
-			header('Location: '.convomail_back_url($socid, $projectid, $eventid));
+			header('Location: '.($backtopage !== '' ? $backtopage : convomail_back_url($socid, $projectid, $eventid, (int) $account->id)));
 			exit;
 		}
 	}
@@ -826,6 +849,7 @@ print '<input type="hidden" name="origin" value="'.dol_escape_htmltag($origin).'
 print '<input type="hidden" name="originid" value="'.((int) $originid).'">';
 print '<input type="hidden" name="contactid" value="'.((int) $contactid).'">';
 print '<input type="hidden" name="replyto" value="'.((int) $replyto).'">';
+print '<input type="hidden" name="backtopage" value="'.dol_escape_htmltag($backtopage).'">';
 // The draft to replace when saved again and to remove once sent (updated by the script after each Save draft)
 print '<input type="hidden" name="draftaccountid" value="'.((int) $draftaccountid).'">';
 print '<input type="hidden" name="draftfolder" value="'.dol_escape_htmltag($draftfolder).'">';
