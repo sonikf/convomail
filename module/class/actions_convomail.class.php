@@ -52,7 +52,8 @@ class ActionsConvomail
 
 	/**
 	 * Top bar, next to the bookmarks: an envelope with the number of unread emails (ConvomailUnread), filled in by
-	 * js/convomail-topbar.js after the page has loaded, and the shortlist under it when the user wants one
+	 * js/convomail-topbar.js after the page has loaded, and the shortlist under it when the user wants one.
+	 * Also, when CONVOMAIL_MAILTO_LINKS is on, js/convomail-mailto.js, which opens the page's email links in compose.
 	 *
 	 * @param  array<string,mixed> $parameters  Hook parameters
 	 * @param  CommonObject|null   $object      Object
@@ -64,12 +65,19 @@ class ActionsConvomail
 	{
 		global $user, $langs;
 
-		if (!isModEnabled('convomail') || empty($user->id) || !empty($user->socid) || !$user->hasRight('convomail', 'account', 'read')) {
+		if (!isModEnabled('convomail') || empty($user->id) || !empty($user->socid)) {
 			return 0;
 		}
-		dol_include_once('/convomail/class/convomailunread.class.php');
 		dol_include_once('/convomail/lib/convomail.lib.php');
-		if (!ConvomailUnread::enabled() || ConvomailUnread::mode($user) === 'off') {
+		// Email links of Dolibarr's pages open Convomail's compose page (setup switch); with a modifier key, the computer's mail app
+		$mailto = '';
+		if (getDolGlobalInt('CONVOMAIL_MAILTO_LINKS') && $user->hasRight('convomail', 'message', 'send')) {
+			$mailto = '<span id="cm-mailto-links" hidden data-compose="'.dol_escape_htmltag(dol_buildpath('/convomail/compose.php', 1)).'"></span>';
+			$mailto .= convomail_assets(array(), array('/convomail/js/convomail-mailto.js'));
+		}
+		dol_include_once('/convomail/class/convomailunread.class.php');
+		if (!$user->hasRight('convomail', 'account', 'read') || !ConvomailUnread::enabled() || ConvomailUnread::mode($user) === 'off') {
+			$this->resprints = $mailto;
 			return 0;
 		}
 		$langs->load('convomail@convomail');
@@ -100,7 +108,7 @@ class ActionsConvomail
 		$h .= '<div class="cm-topunread-menu" hidden></div>';
 		$h .= '</div>';
 		$h .= convomail_assets(array('/convomail/css/convomail-topbar.css'), array('/convomail/js/convomail-topbar.js'));
-		$this->resprints = $h;
+		$this->resprints = $h.$mailto;
 		return 0;
 	}
 

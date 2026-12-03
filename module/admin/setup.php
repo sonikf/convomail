@@ -281,6 +281,7 @@ if ($tab === 'settings') {
 	print convomail_setup_section($langs->trans('ConvomailSetupCompose'), 'fa-pen');
 	print convomail_setup_row($langs->trans('ConvomailAddSignature'), $langs->trans('ConvomailAddSignatureDesc'), ajax_constantonoff('CONVOMAIL_ADD_SIGNATURE'));
 	print convomail_setup_row($langs->trans('ConvomailUsersAsAttendees'), $langs->trans('ConvomailUsersAsAttendeesDesc'), ajax_constantonoff('CONVOMAIL_USERS_AS_ATTENDEES'));
+	print convomail_setup_row($langs->trans('ConvomailMailtoLinks'), $langs->trans('ConvomailMailtoLinksDesc'), ajax_constantonoff('CONVOMAIL_MAILTO_LINKS'));
 	print '</table></div><br>';
 
 	// Privacy: when a user opens another user's mailbox through a read right (always recorded; the reason asked unless turned off)

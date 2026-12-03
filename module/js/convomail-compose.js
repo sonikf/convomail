@@ -385,6 +385,38 @@
 			}
 		}
 
+		// The third party's address and contacts, for the third party picked (people already shown for the project left out)
+		var socchips = document.getElementById('cm-thirdpartycontacts');
+		if (socchips) {
+			bindChips(socchips);
+			var reloadSoc = function (socid) {
+				// Another third party: the contact the form was opened for is no longer the one written to
+				var contact = field('contactid');
+				if (contact) {
+					contact.value = '0';
+				}
+				if (!socid || socid === '-1' || socid === '0') {
+					socchips.textContent = '';
+					return;
+				}
+				fetch(socchips.getAttribute('data-url') + '?socid=' + encodeURIComponent(socid), { credentials: 'same-origin' })
+					.then(function (r) { return r.ok ? r.json() : []; })
+					.then(function (list) {
+						var shown = {};
+						Array.prototype.forEach.call(document.querySelectorAll('#cm-projectcontacts .cm-chip'), function (c) {
+							var m = /<([^>]+)>\s*$/.exec(c.getAttribute('data-addr') || '');
+							shown[(m ? m[1] : c.getAttribute('data-addr') || '').toLowerCase()] = 1;
+						});
+						renderChips(socchips, (list || []).filter(function (c) { return !shown[(c.email || '').toLowerCase()]; }));
+					});
+			};
+			if (window.jQuery) {
+				jQuery(document).on('change', '#socid', function () { reloadSoc(this.value); });
+			} else if (document.getElementById('socid')) {
+				document.getElementById('socid').addEventListener('change', function () { reloadSoc(this.value); });
+			}
+		}
+
 		// Files picked from Dolibarr with the Document Browser module (optional): chips holding dbfile[] keys
 		var dbbtn = document.getElementById('cm-docbrowser');
 		var dbbox = document.getElementById('cm-dbfiles');

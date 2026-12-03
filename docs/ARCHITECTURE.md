@@ -86,6 +86,7 @@ convomail/
     ajax/combined.php     Mark all as read of the Combined Inbox (JSON, 6.2d)
     ajax/template.php     Email template, substituted (JSON)
     ajax/projectcontacts.php  Project contacts for compose chips (JSON)
+    ajax/thirdpartycontacts.php  A third party's address and contacts for compose chips (JSON)
     ajax/addresses.php    Address suggestions for To / Cc / Bcc (JSON)
     ajax/debug.php        Diagnostics (admin + debug mode)
     public/open.php       Open-tracking image (no login)
@@ -221,7 +222,7 @@ Keys: unique `(fk_account, msgid)`, unique `track_key`, `fk_actioncomm`.
    - `replyto` (an agenda event);
    - `accountid` + `folder` + `uid` + `mode=reply|replyall|forward` (a mailbox message).
 
-   Signature (`$user->signature`) when `CONVOMAIL_ADD_SIGNATURE`. Templates via `ajax/template.php`, project chips via `ajax/projectcontacts.php`, address suggestions in To / Cc / Bcc via `ajax/addresses.php` (jQuery UI autocomplete, multi-address).
+   Signature (`$user->signature`) when `CONVOMAIL_ADD_SIGNATURE`. Templates via `ajax/template.php`, project chips via `ajax/projectcontacts.php`, third party chips via `ajax/thirdpartycontacts.php` (`convomail_thirdparty_contacts()`: the third party's address, then its active contacts, private ones only for their creator; reloaded when `socid` changes, which also resets `contactid`), a `mailto=` link read by `convomail_parse_mailto()` (RFC 6068: to, cc, bcc, subject, body; other fields ignored, control characters taken out of addresses and subject, the body escaped) and, for a new email with recipients and no record, the third party and contact of the first known recipient (`ConvomailMatcher::mapEmails()`, each through `ConvomailTargets::fetchVisible()`), address suggestions in To / Cc / Bcc via `ajax/addresses.php` (jQuery UI autocomplete, multi-address).
 
    **To user(s) / Copy to user(s) / Cached copy to user(s)** (`sendtouser`, `sendtoccuser`, `sendtobccuser`) show when `MAIN_MAIL_ENABLED_USER_DEST_SELECT` is on (Setup > Emails, "Suggest emails of employees"; `"0"` is off, as core reads it). They suggest with `ajax/addresses.php?only=user` (active employees, up to 50, listed on click). On send, `convomail_user_addresses()` refuses any address that isn't an active employee's and adds the users to To, Cc or Bcc, skipping addresses already in an earlier field. With `CONVOMAIL_USERS_AS_ATTENDEES`, the To and Cc users (never Bcc) are passed as `userids` to `ConvomailLogger`, which assigns them to the event after the sender.
 
@@ -419,6 +420,7 @@ The response is JSON `{ok, removed, message, events}`; the JS updates rows and t
 | `ajax/action.php` | POST + token | `accountid, folder, uids[], action, dest, projectid, socid, contactids` | `account->read`; usable account | JSON |
 | `ajax/template.php` | GET | `id, socid, contactid, projectid` | `message->send`; template public or own | JSON `{subject, body}` |
 | `ajax/projectcontacts.php` | GET | `id` | `message->send` + project read + private-project check | JSON list |
+| `ajax/thirdpartycontacts.php` | GET | `socid` | `message->send` + `ConvomailTargets::fetchVisible('societe')` (module right, sales representative restriction, external users); contacts need `societe->contact->lire` | JSON list |
 | `ajax/addresses.php` | GET | `term` (2+ chars), or `only=user` (employees, empty term allowed) | `message->send`; contacts need `societe->contact->lire`, third parties `societe->lire`, both limited like core lists (`societe_commerciaux` without `client->voir`, private contacts, external users to their company); users need `user->user->lire` (or `MAIN_MAIL_ENABLED_USER_DEST_SELECT` with `only=user`, as core's mail form); recent = the user's own email events, minus their own addresses | JSON list, up to 15 (`only=user`: 50, then a `{kind: more}` entry) |
 | `ajax/debug.php` | GET | `mode` | admin + `CONVOMAIL_DEBUG_MODE` | Text |
 | `ajax/combined.php` | POST + token | `action=markread, maxuid[<account>]` | `account->read`; internal user; the user's Combined Inbox mailboxes | JSON `{ok, marked, errors, message}` |
@@ -459,6 +461,7 @@ The AJAX files define `NOTOKENRENEWAL`, so the page's CSRF token stays valid for
   | `CONVOMAIL_ADD_SIGNATURE` | 1 (created on activation) | Insert signature in compose |
   | `CONVOMAIL_READ_REASON` | 1 (created on activation and on upgrade; off is stored as 0, a missing constant means on) | Ask a reason before opening another user's mailbox through a read-all or read-subordinates right |
   | `CONVOMAIL_USERS_AS_ATTENDEES` | 0 (unset) | Users in To user(s) / Copy to user(s) are assigned to the email's event (6.1) |
+  | `CONVOMAIL_MAILTO_LINKS` | 0 (unset) | Email links (`mailto:`) of Dolibarr's pages open compose (`js/convomail-mailto.js`, loaded by `printTopRightMenu` for users with `message->send`; `compose.php?mailto=`); a modifier key keeps the mail app, and the compose page itself is left alone |
   | `CONVOMAIL_READ_RECEIPT_DEFAULT` | 0 | Read receipt box ticked by default |
   | `CONVOMAIL_OPEN_TRACKING` | 0 | Open tracking available |
   | `CONVOMAIL_OPEN_IGNORE_IPS` | empty | *Your networks*: addresses and ranges whose image loads are the team's (6.6) |

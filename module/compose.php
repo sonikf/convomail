@@ -223,6 +223,20 @@ $subject = (string) (GETPOST('subject', 'alphanohtml') ?? '');
 // Rich editor whenever FCKeditor is on (a Convomail dependency), whatever the global "WYSIWYG for emails" setting says
 $editorishtml = isModEnabled('fckeditor');
 $message = $editorishtml ? GETPOST('message', 'restricthtml') : GETPOST('message', 'none');
+// A mailto: link handed over whole (mailto=..., from email links on Dolibarr's pages or the browser's handler):
+// its recipients, subject and text, read once when the form is first shown. Its text is plain, escaped here.
+if ($action == '' && GETPOSTISSET('mailto')) {
+	$mailtofields = convomail_parse_mailto(GETPOST('mailto', 'none'));
+	if ($mailtofields) {
+		$sendto = $mailtofields['to'];
+		$sendtocc = $mailtofields['cc'];
+		$sendtobcc = $mailtofields['bcc'];
+		$subject = dol_string_nohtmltag($mailtofields['subject'], 1);
+		if ($mailtofields['body'] !== '') {
+			$message = $editorishtml ? '<p>'.nl2br(htmlspecialchars($mailtofields['body'], ENT_QUOTES | ENT_HTML5, 'UTF-8')).'</p>' : $mailtofields['body'];
+		}
+	}
+}
 
 // Receipts: defaults from setup (or the draft) when the form is first shown, the user's choice once posted
 $trackingavailable = ConvomailTracker::isEnabled();
@@ -404,6 +418,27 @@ if ($action == '') {
 			$soc = new Societe($db);
 			if ($soc->fetch($socid) > 0 && $soc->email) {
 				$sendto = $soc->name.' <'.$soc->email.'>';
+			}
+		}
+		// A new email to an address (a mailto: link, sendto=...) with no record named: the third party and the
+		// contact of its first known recipient, if the user may see them. The recipients stay as given.
+		if ($socid <= 0 && $contactid <= 0 && $sendto !== '') {
+			dol_include_once('/convomail/class/convomailtargets.class.php');
+			$addresses = ConvomailMatcher::parseAddresses($sendto);
+			$known = (new ConvomailMatcher($db))->mapEmails($addresses);
+			$targets = new ConvomailTargets($db);
+			foreach ($addresses as $address) {
+				$match = $known[strtolower($address)] ?? null;
+				if (!$match) {
+					continue;
+				}
+				$contactok = $match['contactid'] > 0 && $targets->fetchVisible('contact', $match['contactid'], $user);
+				$socok = $match['socid'] > 0 && $targets->fetchVisible('societe', $match['socid'], $user);
+				if ($contactok || $socok) {
+					$socid = $socok ? $match['socid'] : 0;
+					$contactid = $contactok ? $match['contactid'] : 0;
+					break;
+				}
 			}
 		}
 	}
@@ -848,10 +883,25 @@ $acattr = ' autocomplete="off" spellcheck="false" data-cm-addresses="'.dol_escap
 	.'" data-cm-kinds="'.dol_escape_htmltag(json_encode(array('contact' => $langs->transnoentitiesnoconv('Contact'), 'thirdparty' => $langs->transnoentitiesnoconv('ThirdParty'), 'user' => $langs->transnoentitiesnoconv('User'), 'recent' => $langs->transnoentitiesnoconv('ConvomailRecentAddress')))).'"';
 print '<tr><td class="fieldrequired">'.$langs->trans('MailTo').'</td><td><input type="text" name="sendto" class="quatrevingtpercent" value="'.dol_escape_htmltag($sendto).'"'.$acattr.'>';
 print '<div class="cm-chips" id="cm-projectcontacts" data-url="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/projectcontacts.php', 1)).'" data-cc-label="'.dol_escape_htmltag($langs->trans('MailCC')).'" title="'.dol_escape_htmltag($langs->trans('ConvomailProjectContactsHelp')).'">';
+$chipshown = array();
 if ($projectid > 0) {
 	foreach (convomail_project_contacts($db, $projectid) as $pc) {
+		$chipshown[strtolower($pc['email'])] = 1;
 		$addr = $pc['name'] !== '' ? $pc['name'].' <'.$pc['email'].'>' : $pc['email'];
 		print '<span class="cm-chip" data-addr="'.dol_escape_htmltag($addr).'" title="'.dol_escape_htmltag($pc['role']).'">'.img_picto('', 'contact', 'class="pictofixedwidth"').dol_escape_htmltag($pc['name'] !== '' ? $pc['name'] : $pc['email']).'<a href="#" data-cc="1">'.dol_escape_htmltag($langs->trans('MailCC')).'</a></span>';
+	}
+}
+print '</div>';
+// The third party's address and its contacts, for the third party picked below (ajax/thirdpartycontacts.php when it changes)
+print '<div class="cm-chips" id="cm-thirdpartycontacts" data-url="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/thirdpartycontacts.php', 1)).'" data-cc-label="'.dol_escape_htmltag($langs->trans('MailCC')).'" title="'.dol_escape_htmltag($langs->trans('ConvomailThirdPartyContactsHelp')).'">';
+dol_include_once('/convomail/class/convomailtargets.class.php');
+if ($socid > 0 && (new ConvomailTargets($db))->fetchVisible('societe', $socid, $user)) {
+	foreach (convomail_thirdparty_contacts($db, $user, $socid) as $tc) {
+		if (isset($chipshown[strtolower($tc['email'])])) {
+			continue;	// already among the project's people
+		}
+		$addr = $tc['name'] !== '' ? $tc['name'].' <'.$tc['email'].'>' : $tc['email'];
+		print '<span class="cm-chip" data-addr="'.dol_escape_htmltag($addr).'" title="'.dol_escape_htmltag($tc['role'] !== '' ? $tc['role'] : $tc['email']).'">'.img_picto('', 'contact', 'class="pictofixedwidth"').dol_escape_htmltag($tc['name'] !== '' ? $tc['name'] : $tc['email']).'<a href="#" data-cc="1">'.dol_escape_htmltag($langs->trans('MailCC')).'</a></span>';
 	}
 }
 print '</div></td></tr>';
