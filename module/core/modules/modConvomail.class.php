@@ -96,6 +96,8 @@ class modConvomail extends DolibarrModules
 			12 => array('MAIN_MODULE_CONVOMAIL_ICON', 'chaine', $this->picto, 'Top menu icon of Convomail', 0, 'allentities', 1),
 			// Off is stored as 0, not deleted (setup.php), so a missing constant still asks the reason
 			13 => array('CONVOMAIL_READ_REASON', 'chaine', '1', 'Ask a reason before opening another user\'s mailbox', 0, 'current', 0),
+			// Off is stored as 0 too: a missing constant still shows amounts on the context panel's cards
+			14 => array('CONVOMAIL_CONTEXT_AMOUNTS', 'chaine', '1', 'Show amounts on the context panel', 0, 'current', 0),
 		);
 
 		// Mail accounts tab on the user card
@@ -395,6 +397,9 @@ class modConvomail extends DolibarrModules
 			// Created for installs made before it, so its switch shows on; a stored 0 (turned off) is kept
 			if (getDolGlobalString('CONVOMAIL_READ_REASON') === '') {
 				dolibarr_set_const($this->db, 'CONVOMAIL_READ_REASON', '1', 'chaine', 0, 'Ask a reason before opening another user\'s mailbox', $conf->entity);
+			}
+			if (getDolGlobalString('CONVOMAIL_CONTEXT_AMOUNTS') === '') {
+				dolibarr_set_const($this->db, 'CONVOMAIL_CONTEXT_AMOUNTS', '1', 'chaine', 0, 'Show amounts on the context panel', $conf->entity);
 			}
 
 			$this->delete_menus();

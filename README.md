@@ -19,6 +19,7 @@ Convomail lets each Dolibarr user send email from inside Dolibarr through their 
 - [Using it](#using-it)
 - [The mailbox](#the-mailbox)
 - [Combined Inbox](#combined-inbox)
+- [Context panel](#context-panel)
 - [From an email into Dolibarr](#from-an-email-into-dolibarr)
 - [Email on projects](#email-on-projects)
 - [Composing](#composing)
@@ -50,6 +51,7 @@ Convomail lets each Dolibarr user send email from inside Dolibarr through their 
 - **A mailbox inside Dolibarr.** A **Mailbox** tab in the top menu opens a three-pane mailbox (folders, messages, reading pane) with the usual actions and keyboard shortcuts, folder management (new, rename, move, delete, drag and drop), and the conversation under each message. It has a phone layout too.
 - **Unread emails in the top bar.** An envelope next to the bookmarks counts unread emails from Dolibarr contacts and third parties (or all of them), opens the newest in one click, and clears them with **Mark all as read**.
 - **Combined Inbox.** The Inboxes of several mailboxes (your own and shared ones) in one list, each email labelled with its mailbox; replies go out from the mailbox the email arrived in.
+- **Context panel.** Optional, off by default. A column beside the open message shows the Dolibarr records it is about. For example, a reply to your proposal shows that proposal's card with its status, amount and validity, plus the order made from it, the customer's unpaid and open documents, the contact and the project. You only see what you may open.
 - **From an email into Dolibarr.** From an open message: file its attachments on any record or in the Documents module, link it to an existing proposal, order, invoice or ticket (with suggestions from references in the subject), or create a draft record from it in a small panel: customer proposal, order or invoice, supplier invoice or quote, ticket, project. Nothing is created without a user submitting it.
 - **Email on projects.** Each project gets an **Emails** tab with its threads. The mailbox shows which project a message belongs to, files replies to project threads automatically, and logs any message to a project in one click.
 - **Rich-text compose.** Formatting, your signature, Dolibarr email templates, pasted images, and the project's contacts one click away.
@@ -122,6 +124,7 @@ Go to **Home → Setup → Modules → Convomail → Setup** (or **Home → Setu
 | Open tracking | Off by default. Adds an invisible image to sent messages and logs opens. See [Read receipts and open tracking](#read-receipts-and-open-tracking) before enabling. |
 | Your networks (open tracking) | Addresses or ranges of your offices and VPN, one per line (`203.0.113.10`, `203.0.113.0/24`, `2001:db8:1::/48`). Images loaded from them are your team's views and are not counted as opens. |
 | "From this email" buttons | File attachments, Link to record, and each kind of the Create menu; all on by default. Turn off what your team doesn't use. See [From an email into Dolibarr](#from-an-email-into-dolibarr). |
+| Context panel | Off by default. Its own tab in the setup: offer the panel, show it to users by default (each user can still hide it), show amounts or not, which sections show, and how many open documents per type. See [Context panel](#context-panel). |
 | Debug Mode | Enables `/custom/convomail/ajax/debug.php` for admins. While it is on, each user's exchanges with their mail server are also recorded (passwords masked, but message text included), and `ajax/debug.php?mode=imaptrace` shows your last 8 requests. Turn it off when done. |
 
 The same page has **Sign in with Google / Microsoft 365**: see [the next section](#sign-in-with-google-or-microsoft-365).
@@ -232,6 +235,29 @@ For users who work in several mailboxes (their own and a shared sales@, say), th
 - **Search** runs in each mailbox and merges the results.
 - **A mailbox that can't be reached** (server down, sign-in expired) gets a line above the list saying why, and the others still show.
 - **Not combined:** Sent and the other folders (open the mailbox for those), and the folder tools (new, rename, move, delete).
+
+## Context panel
+
+An optional column to the right of the open message, with the Dolibarr records the email is about. An admin offers it in Convomail setup (**Context panel** tab) and chooses whether users see it by default.
+
+- **In this conversation:** the documents the email and its thread point at, each with a line saying why:
+  - *This email replies to it*: a customer replies to the proposal you sent from Dolibarr. This works for core's **Send email** on a document and for Convomail, because both mark the emails they send.
+  - *Earlier in this conversation*: the document was sent further up the thread.
+  - *An email of this conversation is filed on it*: an earlier email was logged on that record.
+  - *Its reference is in the subject*: "Question about invoice IN2610-0001".
+  - *Linked to …*: the order made from that proposal, the invoice of that order.
+- **Third party:** customer and supplier codes, unpaid invoices and how much of that is late, and counts of open proposals, orders, invoices and tickets, each a link to the filtered list. When other known companies are in To or Cc, a line links to them.
+- **Contact** and **project** (status, dates, opportunity, open tasks, a link to its Emails tab). A project Convomail only guesses is marked *Suggested*.
+- **Open for \<third party\>:** its open documents not shown above, three per type by default.
+- **Cards:** each shows the ref (opens in a new tab), the status and the key figures: amount, valid until, delivery, due date and remaining to pay. Late items are flagged.
+- **Rights:** you only see records you may open. A sales representative sees only their own customers, and amounts follow the read rights. An admin can hide amounts for everyone, for shared screens.
+
+**Showing and hiding:** the columns button at the right of the message toolbar, the **×** on the panel, the mailbox **Display** menu, or the *Context panel* block of your *Mail accounts* tab, where **Default** follows the admin's choice again.
+- Your choice follows you to other browsers. An admin can set it for a user from that user's tab.
+- Drag the panel's edge to resize it, and double-click the edge to reset it.
+- On screens narrower than 1200 pixels, the button lays the panel over the message for that message only.
+
+The panel loads after the message, only while it is shown, and reads no message text.
 
 ## From an email into Dolibarr
 
@@ -495,6 +521,7 @@ Convomail is built as a module first, with the aim of proposing webmail for Doli
 | Mailbox views, better open tracking | Unread emails from contacts in the top bar with Mark all as read, the Combined Inbox, open tracking that leaves out the team's own views and scanners and says who loaded the image | **Done (1.1.0)** |
 | Spam | Spam and Not spam buttons (`!`) that report to the mail server, lists in arrival order | **Done (1.2.0)** |
 | Employees and contacts | To / Copy to / Cached copy to user(s) in compose, optionally assigned to the email's event; Add as contact… for anyone not in Dolibarr | **Done (1.3.0)** |
+| Context panel | The records an email is about beside the message: the conversation's documents, third party, contact, project, open documents | **In review** |
 | 4. Sales features | Awaiting-reply columns, follow-up nudges, last message on opportunity cards, response-time reports | Planned |
 
 [UPSTREAM.md](UPSTREAM.md) lists the small core changes the module works around, which come before proposing it upstream.

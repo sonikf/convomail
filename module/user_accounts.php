@@ -162,6 +162,16 @@ if ($action == 'save_unread') {
 	exit;
 }
 
+// Context panel beside the open email: the user's own choice, or back to the setup default (an admin may set it for a user)
+if ($action == 'save_context' && !GETPOST('cancel', 'alpha') && convomail_context_available()) {
+	require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
+	$choice = GETPOST('context_panel', 'aZ09');
+	$result = dol_set_user_param($db, $conf, $object, array('CONVOMAIL_CONTEXT_PANEL' => in_array($choice, array('on', 'off'), true) ? $choice : ''));
+	setEventMessages($langs->trans($result > 0 ? 'SetupSaved' : 'Error'), null, $result > 0 ? 'mesgs' : 'errors');
+	header('Location: '.$_SERVER['PHP_SELF'].'?id='.$object->id.'#cm-context-settings');
+	exit;
+}
+
 if (($action == 'test' || $action == 'detectsent') && $account->id > 0) {
 	convomail_account_test($account, $user, $action == 'test');
 	$action = '';
@@ -346,6 +356,27 @@ if ($action == 'create' || ($action == 'edit' && $account->id > 0)) {
 	print '<div class="center margintoponly">'.$form->buttonsSaveCancel('Save', '', array(), true).'</div>';
 	print '</form>';
 	print '</div>';
+
+	// Context panel beside the open email (offered by the admin in Convomail setup)
+	if (convomail_context_available()) {
+		$choice = convomail_context_choice($object);
+		$default = $langs->trans(getDolGlobalInt('CONVOMAIL_CONTEXT_PANEL_DEFAULT') ? 'ConvomailContextDefaultShown' : 'ConvomailContextDefaultHidden');
+		print '<div id="cm-context-settings">';
+		print load_fiche_titre($langs->trans('ConvomailContextPanel'), '', 'fa-columns');
+		print '<form method="POST" action="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?id='.$object->id).'">';
+		print '<input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="save_context">';
+		print '<table class="noborder centpercent">';
+		print '<tr class="oddeven"><td class="titlefieldcreate">'.$langs->trans('ConvomailContextPanelShow').'</td><td>';
+		foreach (array('' => $langs->trans('ConvomailContextChoiceDefault', $default), 'on' => $langs->trans('ConvomailContextChoiceOn'), 'off' => $langs->trans('ConvomailContextChoiceOff')) as $value => $label) {
+			print '<label class="marginrightonly nowraponall"><input type="radio" name="context_panel" value="'.$value.'"'.($choice === $value ? ' checked' : '').'> '.$label.'</label> ';
+		}
+		print '<br><span class="opacitymedium">'.$langs->trans('ConvomailContextPanelHelp').'</span>';
+		print '</td></tr>';
+		print '</table>';
+		print '<div class="center margintoponly">'.$form->buttonsSaveCancel('Save', '', array(), true).'</div>';
+		print '</form>';
+		print '</div>';
+	}
 }
 
 llxFooter();
