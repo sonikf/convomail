@@ -675,6 +675,7 @@ ConvomailRecordDocument = Document of %s
 ConvomailPersonalEmails = Personal data: emails
 ConvomailPersonalEmailsTab = Email privacy
 ConvomailGdprCount = Emails kept in Dolibarr
+ConvomailGdprNone = No email of this person is kept in Dolibarr
 ConvomailGdprScopeContact = Emails logged in the agenda with this contact, as attendee or with one of its addresses as sender or recipient.
 ConvomailGdprScopeThirdparty = Emails logged in the agenda on this third party, or with its address as sender or recipient.
 ConvomailGdprMailServer = Copies kept on mail servers are not affected.

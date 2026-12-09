@@ -703,7 +703,7 @@ class ConvomailView
 			$h .= '<input type="hidden" name="'.$name.'" value="0">';
 			$h .= '<label title="'.dol_escape_htmltag($langs->trans('ConvomailDisplayShow_'.$name.'Help')).'"><input type="checkbox" class="cm-display-show" name="'.$name.'" value="1"'.($shown ? ' checked' : '').'> '.$langs->trans('ConvomailDisplayShow_'.$name).'</label>';
 		}
-		$h .= '<noscript><button type="submit" class="button small">'.$langs->trans('Save').'</button></noscript>';
+		$h .= '<noscript><button type="submit" class="button smallpaddingimp">'.$langs->trans('Save').'</button></noscript>';
 		$h .= '</div></details>';
 		$h .= '<button type="submit" name="focus" value="'.($focus ? '0' : '1').'" class="cm-btn cm-iconbtn cm-focus-toggle'.($focus ? ' active' : '').'" title="'.dol_escape_htmltag($langs->trans($focus ? 'ConvomailFocusOff' : 'ConvomailFocusOn')).'"><span class="fas '.($focus ? 'fa-compress-alt' : 'fa-expand-alt').'"></span></button>';
 		$h .= '</form>';

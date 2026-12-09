@@ -343,7 +343,7 @@ if ($action == 'create' || ($action == 'edit' && $account->id > 0)) {
 	print '<span class="opacitymedium">'.$langs->trans('ConvomailCombinedMailboxesHelp').'</span>';
 	print '</td></tr>';
 	print '</table>';
-	print '<div class="center margintoponly"><input type="submit" class="button" value="'.$langs->trans('Save').'"></div>';
+	print '<div class="center margintoponly">'.$form->buttonsSaveCancel('Save', '', array(), true).'</div>';
 	print '</form>';
 	print '</div>';
 }
