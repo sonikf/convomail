@@ -407,7 +407,14 @@
 							var m = /<([^>]+)>\s*$/.exec(c.getAttribute('data-addr') || '');
 							shown[(m ? m[1] : c.getAttribute('data-addr') || '').toLowerCase()] = 1;
 						});
-						renderChips(socchips, (list || []).filter(function (c) { return !shown[(c.email || '').toLowerCase()]; }));
+						// Addresses already in To, Cc or Bcc are not offered again
+						var recipients = {};
+						(['sendto', 'sendtocc', 'sendtobcc'].map(function (n) { return field(n) ? field(n).value : ''; }).join(',').toLowerCase()
+							.match(/[^\s<>,;"]+@[^\s<>,;"]+/g) || []).forEach(function (a) { recipients[a] = 1; });
+						renderChips(socchips, (list || []).filter(function (c) {
+							var email = (c.email || '').toLowerCase();
+							return !shown[email] && !recipients[email];
+						}));
 					});
 			};
 			if (window.jQuery) {

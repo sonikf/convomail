@@ -61,6 +61,7 @@ if (!$res) {
 
 dol_include_once('/convomail/lib/convomail.lib.php');
 dol_include_once('/convomail/class/convomailtargets.class.php');
+$langs->load('companies');	// role label of the third party's own address
 
 top_httphead('application/json');
 

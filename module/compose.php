@@ -896,9 +896,11 @@ print '</div>';
 print '<div class="cm-chips" id="cm-thirdpartycontacts" data-url="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/thirdpartycontacts.php', 1)).'" data-cc-label="'.dol_escape_htmltag($langs->trans('MailCC')).'" title="'.dol_escape_htmltag($langs->trans('ConvomailThirdPartyContactsHelp')).'">';
 dol_include_once('/convomail/class/convomailtargets.class.php');
 if ($socid > 0 && (new ConvomailTargets($db))->fetchVisible('societe', $socid, $user)) {
+	preg_match_all('/[^\s<>,;"]+@[^\s<>,;"]+/', strtolower($sendto.','.$sendtocc.','.$sendtobcc), $m);
+	$recipients = array_flip($m[0]);
 	foreach (convomail_thirdparty_contacts($db, $user, $socid) as $tc) {
-		if (isset($chipshown[strtolower($tc['email'])])) {
-			continue;	// already among the project's people
+		if (isset($chipshown[strtolower($tc['email'])]) || isset($recipients[strtolower($tc['email'])])) {
+			continue;	// already among the project's people, or already a recipient (e.g. from its email link)
 		}
 		$addr = $tc['name'] !== '' ? $tc['name'].' <'.$tc['email'].'>' : $tc['email'];
 		print '<span class="cm-chip" data-addr="'.dol_escape_htmltag($addr).'" title="'.dol_escape_htmltag($tc['role'] !== '' ? $tc['role'] : $tc['email']).'">'.img_picto('', 'contact', 'class="pictofixedwidth"').dol_escape_htmltag($tc['name'] !== '' ? $tc['name'] : $tc['email']).'<a href="#" data-cc="1">'.dol_escape_htmltag($langs->trans('MailCC')).'</a></span>';
