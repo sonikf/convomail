@@ -87,11 +87,14 @@ if (!preg_match('#^/(?![/\\\\])#', $backtopage)) {
 	$backtopage = '';
 }
 // Not given (the menu, an email link of a message): the page of this site the form was opened from, as the browser
-// tells it (Dolibarr's Referrer-Policy is same-origin), kept in the form from then on
+// tells it (Dolibarr's Referrer-Policy is same-origin), kept in the form from then on. Not a page opened with an
+// action (card.php?…&action=presend): Cancel would run that action again
 if ($backtopage === '' && $action == '' && !empty($_SERVER['HTTP_REFERER'])) {
 	$referer = parse_url((string) $_SERVER['HTTP_REFERER']);
 	$refpath = (string) ($referer['path'] ?? '');
-	if (!empty($referer['host']) && strcasecmp((string) $referer['host'], (string) parse_url('//'.($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST)) === 0
+	$refquery = array();
+	parse_str((string) ($referer['query'] ?? ''), $refquery);
+	if (!empty($referer['host']) && !isset($refquery['action']) && strcasecmp((string) $referer['host'], (string) parse_url('//'.($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST)) === 0
 		&& preg_match('#^/(?![/\\\\])#', $refpath) && basename($refpath) !== 'compose.php') {
 		$backtopage = $refpath.(isset($referer['query']) ? '?'.$referer['query'] : '');
 	}
