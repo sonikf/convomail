@@ -110,8 +110,8 @@ class ConvomailUnsubscribe
 		}
 		$res = $this->post($url);
 		$code = (int) $res['http_code'];
-		// A redirection to a "you are unsubscribed" page is an answer too
-		if (empty($res['curl_error_no']) && $code >= 200 && $code < 400) {
+		// 2xx only: redirections are not followed, so a 3xx may lead to a login or error page
+		if (empty($res['curl_error_no']) && $code >= 200 && $code < 300) {
 			dol_syslog(__METHOD__.' '.self::host($url).' http '.$code, LOG_INFO);
 			return 1;
 		}
@@ -121,7 +121,8 @@ class ConvomailUnsubscribe
 	}
 
 	/**
-	 * The POST itself: external addresses only, redirections not followed, short timeouts
+	 * The POST itself: external addresses only, redirections not followed.
+	 * The 5 s / 15 s timeouts apply from Dolibarr 25; before, core's defaults (MAIN_USE_CONNECT_TIMEOUT, MAIN_USE_RESPONSE_TIMEOUT)
 	 *
 	 * @param  string $url Address
 	 * @return array{http_code:int,content:string,curl_error_no:int,curl_error_msg:string}
