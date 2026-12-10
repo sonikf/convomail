@@ -188,12 +188,37 @@
 		});
 	}
 
+	/**
+	 * Where the page's own top bar ends: Dolibarr's menu bar stays on top of the page (sticky) and above the context
+	 * panel, so the panel laid over a message on a narrow screen starts below it (css: --cm-pagetop). None in an app
+	 * that hides the menu (DoliDroid).
+	 */
+	function pageTop() {
+		var bar = document.getElementById('id-top');
+		var top = 0;
+		if (bar) {
+			var pos = window.getComputedStyle(bar).position;
+			if (pos === 'sticky' || pos === 'fixed') {
+				top = Math.max(0, Math.round(bar.getBoundingClientRect().bottom));
+			}
+		}
+		document.documentElement.style.setProperty('--cm-pagetop', top + 'px');
+	}
+	window.addEventListener('resize', function () {
+		if (qs('.cm-context.cm-context-forced')) {
+			pageTop();
+		}
+	});
+
 	function setContext(split, open) {
 		var panel = qs('aside.cm-context', split);
 		if (!panel) {
 			return;
 		}
 		if (narrowContext()) {
+			if (open) {
+				pageTop();
+			}
 			panel.classList.toggle('cm-context-forced', open);
 		} else {
 			panel.classList.toggle('cm-context-closed', !open);
