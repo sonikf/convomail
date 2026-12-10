@@ -146,6 +146,84 @@
 			.catch(function () { /* the conversation is optional */ });
 	}
 
+	/**
+	 * Context panel beside the message (ajax/context.php): loaded once it shows. Wide screens remember the choice for
+	 * the user; narrow ones lay it over the message, for that message only (css/convomail.css).
+	 */
+	function narrowContext() {
+		return window.matchMedia('(max-width: 1199px)').matches;
+	}
+
+	function contextOpen(split) {
+		var panel = qs('aside.cm-context', split);
+		if (!panel) {
+			return false;
+		}
+		return narrowContext() ? panel.classList.contains('cm-context-forced') : !panel.classList.contains('cm-context-closed');
+	}
+
+	function loadContext(root) {
+		qsa('.cm-split', root).forEach(function (split) {
+			var panel = qs('aside.cm-context', split);
+			if (!panel || panel.getAttribute('data-loaded') || !contextOpen(split)) {
+				return;
+			}
+			var body = qs('.cm-context-body', panel);
+			panel.setAttribute('data-loaded', '1');
+			panel.classList.add('loading');
+			fetch(panel.getAttribute('data-url'), { credentials: 'same-origin' })
+				.then(function (r) { return r.ok ? r.text() : Promise.reject(new Error(String(r.status))); })
+				.then(function (html) {
+					if (!panel.isConnected) {
+						return;	// another message was opened meanwhile
+					}
+					panel.classList.remove('loading');
+					body.innerHTML = html;
+				})
+				.catch(function () {
+					panel.classList.remove('loading');
+					panel.removeAttribute('data-loaded');
+					body.textContent = panel.getAttribute('data-error') || '';
+				});
+		});
+	}
+
+	function setContext(split, open) {
+		var panel = qs('aside.cm-context', split);
+		if (!panel) {
+			return;
+		}
+		if (narrowContext()) {
+			panel.classList.toggle('cm-context-forced', open);
+		} else {
+			panel.classList.toggle('cm-context-closed', !open);
+			var handle = qs('.cm-resize-ctx', split);
+			if (handle) {
+				handle.classList.toggle('cm-context-closed', !open);
+			}
+			var fd = new FormData();
+			fd.append('token', panel.getAttribute('data-token'));
+			fd.append('action', 'setpanel');
+			fd.append('show', open ? 'on' : 'off');
+			fetch(panel.getAttribute('data-url').split('?')[0], { method: 'POST', body: fd, credentials: 'same-origin' })
+				.catch(function () { /* the choice is only not remembered */ });
+		}
+		if (open) {
+			loadContext(split.parentNode || split);
+		}
+		qsa('iframe.convomail-body', split).forEach(fit);
+	}
+
+	document.addEventListener('click', function (ev) {
+		var btn = ev.target.closest('[data-cm-context-toggle], [data-cm-context-close]');
+		var split = btn ? btn.closest('.cm-split') : null;
+		if (!split) {
+			return;
+		}
+		ev.preventDefault();
+		setContext(split, btn.hasAttribute('data-cm-context-toggle') ? !contextOpen(split) : false);
+	});
+
 	function openThreadItem(item, showimages) {
 		var body = qs('.cm-conv-body', item);
 		if (!body) {
@@ -686,6 +764,7 @@
 	document.addEventListener('DOMContentLoaded', function () {
 		bindFrames(document);
 		loadThread(document);
+		loadContext(document);
 
 		var switcher = qs('form.convomail-switcher select');
 		if (switcher) {
@@ -856,6 +935,7 @@
 					pane.scrollTop = 0;
 					bindFrames(pane);
 					loadThread(pane);
+					loadContext(pane);
 					setSelected(key);
 					history.replaceState(null, '', app.getAttribute('data-self') + (combined ? '&openaccount=' + encodeURIComponent(k.acc) : '') + '&uid=' + k.uid);
 				});
@@ -1958,7 +2038,7 @@
 			} catch (e) { /* private window: sizes last for this page only */ }
 		}
 		function apply() {
-			[['col1', '--cm-col1', 'px'], ['col2', '--cm-col2', 'px'], ['conv', '--cm-conv-h', '%'], ['listh', '--cm-listh', 'px']].forEach(function (v) {
+			[['col1', '--cm-col1', 'px'], ['col2', '--cm-col2', 'px'], ['conv', '--cm-conv-h', '%'], ['listh', '--cm-listh', 'px'], ['ctx', '--cm-ctx-w', 'px']].forEach(function (v) {
 				if (layout[v[0]]) {
 					app.style.setProperty(v[1], (v[2] === '%' ? layout[v[0]] * 100 : layout[v[0]]) + v[2]);
 				} else {
@@ -1987,6 +2067,21 @@
 				};
 			}
 			var col = handle.getAttribute('data-col');
+			if (col === 'ctx') {
+				// Context panel, right of the message: dragging left makes it wider
+				var panel = handle.nextElementSibling;
+				return {
+					kind: 'col',
+					size: panel ? panel.getBoundingClientRect().width : 300,
+					set: function (w) {
+						var split = handle.parentNode;
+						layout.ctx = Math.round(clamp(w, 220, Math.max(220, Math.min(640, split.clientWidth - 340))));
+					},
+					reset: function () { delete layout.ctx; },
+					sign: -1,
+					keys: { ArrowLeft: 1, ArrowRight: -1 }
+				};
+			}
 			if (col === '2' && app.classList.contains('cm-view-table')) {
 				// Table view: the handle lies between the list and the reading pane under it
 				var list = qs('.cm-list', app);

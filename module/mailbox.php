@@ -114,6 +114,10 @@ if ($action === 'setdisplay' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	if (GETPOSTISSET('contactmark')) {
 		$display['CONVOMAIL_HIDE_CONTACTMARK'] = GETPOSTINT('contactmark') ? '' : '1';
 	}
+	// Context panel: stored only when the box was changed (the whole menu posts), so the setup default keeps applying otherwise
+	if (GETPOSTISSET('context') && convomail_context_available() && (bool) GETPOSTINT('context') !== convomail_context_panel()) {
+		$display['CONVOMAIL_CONTEXT_PANEL'] = GETPOSTINT('context') ? 'on' : 'off';
+	}
 	if (!empty($display)) {
 		dol_set_user_param($db, $conf, $user, $display);
 	}

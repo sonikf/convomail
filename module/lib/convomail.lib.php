@@ -37,7 +37,7 @@ function convomail_admin_prepare_head()
 	$h = 0;
 	$head = array();
 
-	$tabs = array('settings' => 'Settings', 'tools' => 'ConvomailSetupTabTools', 'tracking' => 'ConvomailSetupTabTracking', 'oauth' => 'ConvomailSetupTabOAuth');
+	$tabs = array('settings' => 'Settings', 'tools' => 'ConvomailSetupTabTools', 'context' => 'ConvomailContextPanel', 'tracking' => 'ConvomailSetupTabTracking', 'oauth' => 'ConvomailSetupTabOAuth');
 	foreach ($tabs as $tab => $label) {
 		$head[$h][0] = dol_buildpath('/convomail/admin/setup.php', 1).($tab !== 'settings' ? '?tab='.$tab : '');
 		$head[$h][1] = $langs->trans($label);
@@ -261,6 +261,43 @@ function convomail_page_size()
 function convomail_show_conversation()
 {
 	return !getDolUserInt('CONVOMAIL_HIDE_CONVERSATION');
+}
+
+/**
+ * Whether the context panel (records around the open email, right of the message) is offered: setup switch
+ *
+ * @return bool
+ */
+function convomail_context_available()
+{
+	return getDolGlobalInt('CONVOMAIL_CONTEXT_PANEL') > 0;
+}
+
+/**
+ * A user's own choice for the context panel
+ *
+ * @param  User|null $tmpuser User, the current user when null
+ * @return string on, off, or '' (the setup default applies)
+ */
+function convomail_context_choice($tmpuser = null)
+{
+	$choice = getDolUserString('CONVOMAIL_CONTEXT_PANEL', '', $tmpuser);
+	return in_array($choice, array('on', 'off'), true) ? $choice : '';
+}
+
+/**
+ * Whether the context panel is open for a user: their choice, else the setup default
+ *
+ * @param  User|null $tmpuser User, the current user when null
+ * @return bool
+ */
+function convomail_context_panel($tmpuser = null)
+{
+	if (!convomail_context_available()) {
+		return false;
+	}
+	$choice = convomail_context_choice($tmpuser);
+	return $choice !== '' ? $choice === 'on' : getDolGlobalInt('CONVOMAIL_CONTEXT_PANEL_DEFAULT') > 0;
 }
 
 /**
