@@ -224,6 +224,106 @@
 		setContext(split, btn.hasAttribute('data-cm-context-toggle') ? !contextOpen(split) : false);
 	});
 
+	/*
+	 * Attach button of a context card: files ticked attachments of the open message on that card's record, through
+	 * the "From this email" endpoint (ajax/record.php action=file), which checks the record and every file again
+	 */
+	function closeAttachForm(card) {
+		var form = qs('.cm-ctx-attachform', card);
+		if (form) {
+			form.remove();
+		}
+		var btn = qs('[data-cm-ctx-attach]', card);
+		if (btn) {
+			btn.classList.remove('cm-active');
+		}
+	}
+
+	function openAttachForm(card) {
+		var split = card.closest('.cm-split');
+		var tpl = split ? qs('template.cm-ctx-attach-tpl', split) : null;
+		var atts = split ? qsa('.cm-view-main .cm-attachment[data-cm-part]', split) : [];
+		if (!tpl || !atts.length) {
+			return;
+		}
+		qsa('.cm-ctx-card', split).forEach(closeAttachForm);	// one form at a time
+		var form = tpl.content.firstElementChild.cloneNode(true);
+		var list = qs('.cm-ctx-attach-files', form);
+		// Tick the PDFs (a vendor's invoice), else the only file; the user changes it before attaching
+		var pdfs = atts.filter(function (a) { return /pdf/i.test(a.getAttribute('data-cm-type') || '') || /\.pdf\b/i.test(a.textContent); });
+		atts.forEach(function (a) {
+			var label = document.createElement('label');
+			label.className = 'cm-ctx-attach-file';
+			var box = document.createElement('input');
+			box.type = 'checkbox';
+			box.name = 'parts[]';
+			box.value = a.getAttribute('data-cm-part');
+			box.checked = pdfs.length ? pdfs.indexOf(a) >= 0 : atts.length === 1;
+			label.appendChild(box);
+			var name = document.createElement('span');
+			Array.prototype.forEach.call(a.childNodes, function (n) { name.appendChild(n.cloneNode(true)); });
+			label.appendChild(name);
+			list.appendChild(label);
+		});
+		card.appendChild(form);
+		qs('[data-cm-ctx-attach]', card).classList.add('cm-active');
+		form.scrollIntoView({ block: 'nearest' });
+	}
+
+	function submitAttachForm(form) {
+		var card = form.closest('.cm-ctx-card');
+		var split = card.closest('.cm-split');
+		var line = qs('.cm-view-main .cm-recordline', split);
+		var msgs = qs('.cm-ctx-attach-msgs', form);
+		if (!line || form.classList.contains('loading')) {
+			return;
+		}
+		var fd = new FormData(form);	// none ticked: ajax/record.php answers "Tick at least one file."
+		fd.append('token', line.getAttribute('data-token'));
+		fd.append('action', 'file');
+		fd.append('target', 'other');
+		fd.append('othertype', card.getAttribute('data-cm-file-type'));
+		fd.append('otherid', card.getAttribute('data-cm-file-id'));
+		form.classList.add('loading');
+		fetch(line.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin' })
+			.then(function (r) { return r.json(); })
+			.then(function (res) {
+				form.classList.remove('loading');
+				if (!res.ok) {
+					// Translated by ajax/record.php, escaped there, as the "From this email" panel shows them
+					msgs.innerHTML = (res.errors || [res.error || 'Error']).map(function (e) { return '<div class="error">' + e + '</div>'; }).join('');
+					return;
+				}
+				notify(res.message + ((res.notes || []).length ? '<br>' + res.notes.join('<br>') : ''), true);
+				closeAttachForm(card);
+			})
+			.catch(function () {
+				form.classList.remove('loading');
+				notify('Error', false);
+			});
+	}
+
+	document.addEventListener('click', function (ev) {
+		var btn = ev.target.closest('[data-cm-ctx-attach], [data-cm-ctx-attach-cancel]');
+		var card = btn ? btn.closest('.cm-ctx-card') : null;
+		if (!card) {
+			return;
+		}
+		ev.preventDefault();
+		if (btn.hasAttribute('data-cm-ctx-attach-cancel') || qs('.cm-ctx-attachform', card)) {
+			closeAttachForm(card);
+		} else {
+			openAttachForm(card);
+		}
+	});
+
+	document.addEventListener('submit', function (ev) {
+		if (ev.target.classList && ev.target.classList.contains('cm-ctx-attachform')) {
+			ev.preventDefault();
+			submitAttachForm(ev.target);
+		}
+	});
+
 	function openThreadItem(item, showimages) {
 		var body = qs('.cm-conv-body', item);
 		if (!body) {

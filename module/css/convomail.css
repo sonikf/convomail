@@ -196,6 +196,18 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 .cm-ctx-count { white-space: nowrap; }
 .cm-ctx-others { margin: 4px 0 0; overflow-wrap: anywhere; }
 .cm-ctx-empty { padding: 20px 4px; text-align: center; }
+/* Attach a file of the open email to a card's record: only beside a message the File attachments tool can file from */
+.cm-ctx-attach { display: none; margin-left: 4px; vertical-align: middle; }
+.cm-split:has(.cm-view-main .cm-recordline [data-cm-record="file"]) .cm-ctx-attach { display: inline-block; }
+.cm-ctx-attach.cm-active { background: var(--cm-selected, #e8eefc); }
+.cm-ctx-attachform { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--cm-border, #d8d8d8); }
+.cm-ctx-attachform.loading { opacity: .55; pointer-events: none; }
+.cm-ctx-attachform .cm-ctx-title { margin-bottom: 4px; }
+.cm-ctx-attach-file, .cm-ctx-attach-logit { display: flex; align-items: flex-start; gap: 6px; padding: 3px 0; overflow-wrap: anywhere; }
+.cm-ctx-attach-file input, .cm-ctx-attach-logit input { margin-top: 3px; }
+.cm-ctx-attach-logit { margin-top: 4px; color: var(--cm-muted, #777); }
+.cm-ctx-attach-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cm-ctx-attach-msgs:empty { display: none; }
 .cm-page .cm-split { align-items: flex-start; }
 .cm-page .cm-resize-ctx { display: none; }
 .cm-page .cm-context { position: sticky; top: 8px; max-height: calc(100vh - 16px); margin-left: 12px; border: 1px solid var(--colortopbordertitle1, #d8d8d8); border-radius: 6px; }
