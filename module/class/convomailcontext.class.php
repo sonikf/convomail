@@ -761,7 +761,7 @@ class ConvomailContext
 			return '';
 		}
 		$this->fileable = true;
-		$title = dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailContextAttachTo', (string) $object->ref));
+		$title = dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailContextAttachTo', ConvomailTargets::label($type, $object)));
 		return '<button type="button" class="cm-btn cm-iconbtn cm-ctx-attach" data-cm-ctx-attach="1" title="'.$title.'" aria-label="'.$title.'">'.img_picto('', 'fa-paperclip').'</button>';
 	}
 
