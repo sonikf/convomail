@@ -801,19 +801,34 @@
 		// In a phone app (DoliDroid) the mailbox fills the screen below the page header and its list scrolls by itself,
 		// as on a wider screen: its web view scrolls a box but not this page (css: .cm-inapp)
 		if (app && app.classList.contains('cm-inapp')) {
+			var phone = window.matchMedia('(max-width: 767px)');
 			var fit = function () {
 				var top = app.getBoundingClientRect().top + window.scrollY;
 				var height = Math.max(320, Math.floor(window.innerHeight - top - 4));
 				app.style.setProperty('--cm-apph', height + 'px');
-				// What the page adds below (its padding) comes off too, so the page itself never scrolls
+				// What the page adds below (its padding) comes off too: the page is one pixel taller than the screen
 				var over = document.documentElement.scrollHeight - window.innerHeight;
-				if (over > 0) {
-					app.style.setProperty('--cm-apph', Math.max(320, height - over) + 'px');
+				app.style.setProperty('--cm-apph', Math.max(320, height - over + 1) + 'px');
+			};
+			// The app reloads the page on a pull down while the page is at its top, even when the list under the finger
+			// could scroll up. So while the list is scrolled, the page stays one pixel down: the app leaves the pull to
+			// the list. Back at the list's top, the page goes back to 0 and a pull down reloads, as the app intends.
+			var keepPull = function () {
+				var list = qs('.cm-rows', app);	// read each time: a refresh of the list may replace it
+				if (!phone.matches || !list) {
+					return;
+				}
+				var want = list.scrollTop > 0 ? 1 : 0;
+				if (Math.round(window.scrollY) !== want) {
+					window.scrollTo(0, want);
 				}
 			};
 			fit();
 			window.addEventListener('resize', fit);
 			window.addEventListener('orientationchange', fit);
+			// Scroll events don't bubble: caught on the way down, for whichever list is there
+			app.addEventListener('scroll', keepPull, { capture: true, passive: true });
+			window.addEventListener('scroll', keepPull, { passive: true });
 		}
 		if (!app) {
 			// Full-page message view: actions go back to the list when done
