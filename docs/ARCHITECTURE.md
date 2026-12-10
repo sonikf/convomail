@@ -508,6 +508,8 @@ The AJAX files define `NOTOKENRENEWAL`, so the page's CSRF token stays valid for
 - **User params:** `CONVOMAIL_UNREAD_MODE`, `CONVOMAIL_UNREAD_ACCOUNTS`, `CONVOMAIL_UNREAD_PREVIEW` (6.2c), `CONVOMAIL_COMBINED_ACCOUNTS`, `CONVOMAIL_LAST_VIEW` (`combined` while the user is in the Combined Inbox; 6.2d), `CONVOMAIL_LAST_ACCOUNT`, `CONVOMAIL_LAST_FOLDER`, `CONVOMAIL_PAGE_SIZE` (overrides the setup default), `CONVOMAIL_HIDE_CONVERSATION` (1 = the user turned **Show conversation** off; unset = on), `CONVOMAIL_CONTEXT_PANEL` (`on` / `off`; unset = the setup default; 6.14).
 - **Session:** `convomail_folders_<accountid>` (folder list, 5 minutes), cleared on account changes and when Archive / Trash are created.
 
+- In a phone app's web view (`convomail_in_app()`: core's `dol_use_jmobile`, sent by DoliDroid) rows and folders are printed `draggable="false"` and `.cm-inapp` sets `touch-action: pan-x pan-y` on them, so a swipe always scrolls.
+
 ## 9. Security model
 
 - **Ownership:** every page and endpoint that touches a mailbox goes through `convomail_get_usable_account()`. It requires an enabled account owned by the user, or `account->admin`. Compose and reply additionally require the user's *own* account.

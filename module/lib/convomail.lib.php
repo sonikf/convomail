@@ -1627,3 +1627,17 @@ function convomail_visible_recipients_choices()
 {
 	return array(0, 5, 10, 20, 50);
 }
+
+/**
+ * Whether Dolibarr runs in a phone app's web view (DoliDroid sends dol_use_jmobile, kept in the session). There,
+ * messages and folders are not draggable: an Android web view can take a swipe on a draggable element as the start
+ * of a drag instead of a scroll, and the rows fill the screen, so the list would not scroll. Move to… does the same.
+ *
+ * @return bool
+ */
+function convomail_in_app()
+{
+	global $conf;
+
+	return !empty($conf->dol_use_jmobile);
+}

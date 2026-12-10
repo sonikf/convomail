@@ -312,7 +312,7 @@ $last = min($total, ($page + 1) * $limit);
 
 // A shared mailbox granted "read and file" only: no buttons that move, delete, mark as spam or flag (css hides them;
 // ajax/action.php refuses them anyway)
-print '<div class="cm-app cm-density-'.convomail_density().' cm-view-'.convomail_list_view().(convomail_focus_mode() ? ' cm-focus' : '').(convomail_show_pictures() ? '' : ' cm-nopictures').(convomail_show_contact_mark() ? '' : ' cm-nocontactmark').($account->canHandle($user) ? '' : ' cm-readonly').'" data-accountid="'.((int) $account->id).'" data-folder="'.dol_escape_htmltag($folder).'" data-token="'.newToken()
+print '<div class="cm-app cm-density-'.convomail_density().' cm-view-'.convomail_list_view().(convomail_focus_mode() ? ' cm-focus' : '').(convomail_in_app() ? ' cm-inapp' : '').(convomail_show_pictures() ? '' : ' cm-nopictures').(convomail_show_contact_mark() ? '' : ' cm-nocontactmark').($account->canHandle($user) ? '' : ' cm-readonly').'" data-accountid="'.((int) $account->id).'" data-folder="'.dol_escape_htmltag($folder).'" data-token="'.newToken()
 	.'" data-ajax-message="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/message.php', 1))
 	.'" data-ajax-action="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/action.php', 1))
 	.'" data-page-message="'.dol_escape_htmltag(dol_buildpath('/convomail/message.php', 1))
@@ -355,7 +355,7 @@ foreach ($folders as $f) {
 	$depth = (int) ($f['depth'] ?? 0);
 	$children = (int) ($f['children'] ?? 0);
 	$editable = ($f['role'] === '' && $f['name'] !== (string) $account->sent_folder);
-	$movable = ($canmanagefolders && $editable);	// dragged onto another folder, or onto the top-level zone
+	$movable = ($canmanagefolders && $editable && !convomail_in_app());	// dragged onto another folder, or onto the top-level zone
 	print '<a href="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?accountid='.((int) $account->id).'&folder='.urlencode($f['name'])).'" class="cm-folder'.($f['name'] === $folder ? ' active' : '').'" title="'.dol_escape_htmltag($f['name']).'"';
 	print ' data-name="'.dol_escape_htmltag($f['name']).'" data-label="'.dol_escape_htmltag($f['label']).'" data-parent="'.dol_escape_htmltag($f['parent'] ?? '').'" data-depth="'.$depth.'" style="--cm-depth: '.$depth.'"';
 	print $movable ? ' draggable="true" data-movable="1"' : ' draggable="false"';

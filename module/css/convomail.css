@@ -603,3 +603,6 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 .cm-save-status.cm-undo {
 	font-weight: bold;
 }
+
+/* In a phone app (DoliDroid): nothing in the list is dragged, and a swipe on a row or folder always scrolls */
+.cm-inapp .cm-row, .cm-inapp .cm-folder { -webkit-user-drag: none; touch-action: pan-x pan-y; }

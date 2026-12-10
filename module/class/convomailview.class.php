@@ -472,7 +472,7 @@ class ConvomailView
 		$date = is_numeric($m['date'] ?? null) ? (int) $m['date'] : 0;
 		$heading = !empty($o['dayheadings']) ? self::dayHeader($date, is_numeric($o['now'] ?? null) ? (int) $o['now'] : dol_now(), self::$lastDayGroup) : '';
 		$classes = 'cm-row'.($m['seen'] ? '' : ' unread').(!empty($o['selected']) ? ' selected' : '').($m['flagged'] ? ' flagged' : '').($known !== '' ? ' cm-row-contact' : '').(!empty($m['answered']) ? ' answered' : '');
-		$h = $heading.'<div class="'.$classes.'" role="listitem" draggable="true" data-uid="'.((int) $m['uid']).'" data-accountid="'.((int) $o['accountid']).'" data-folder="'.dol_escape_htmltag($o['folder']).'" data-href="'.dol_escape_htmltag($o['href']).'">';
+		$h = $heading.'<div class="'.$classes.'" role="listitem" draggable="'.(convomail_in_app() ? 'false' : 'true').'" data-uid="'.((int) $m['uid']).'" data-accountid="'.((int) $o['accountid']).'" data-folder="'.dol_escape_htmltag($o['folder']).'" data-href="'.dol_escape_htmltag($o['href']).'">';
 		$h .= '<input type="checkbox" class="cm-check" value="'.((int) $m['uid']).'">';
 		$h .= '<button type="button" class="cm-star" data-cm-star="1" title="'.dol_escape_htmltag($langs->trans('ConvomailFlag')).'">'.img_picto('', 'fa-star').'</button>';
 		$h .= ConvomailAvatar::html($people, $o['avatars'] ?? array());
