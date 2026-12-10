@@ -126,6 +126,8 @@ Keys: `(entity, fk_user)`, `status`.
 
 **`llx_convomail_account_access`**: users granted a shared mailbox (`fk_account`, `fk_user`, `can_send`; unique per account and user). An account with `fk_user = 0` is shared.
 
+**`llx_convomail_scheduled`**: emails to send later (`ConvomailScheduler`). The email is a draft of the account's Drafts folder (`draft_folder`, `draft_uid`, `draft_msgid`); `fk_user` sends it at `date_send`. `status` 0 waiting, 2 sending, 1 sent (`fk_actioncomm`), -1 failed (`error`), 9 cancelled; `subject` and `recipients` only for the list. `tms` is written by the class (the stale-sending check reads it). Keys: `(status, date_send)`, `fk_user`, `(fk_account, draft_uid)`.
+
 **`llx_convomail_message`**: one row per message Convomail sent or filed (`ConvomailMessage`). It links a Message-ID to its agenda event.
 
 | Column | Meaning |
@@ -207,6 +209,7 @@ Keys: unique `(fk_account, msgid)`, unique `track_key`, `fk_actioncomm`.
 | `ConvomailTransport` | Send through the account's SMTP via `CMailFile`, copy to Sent | `send()`, `buildTrackId()`. Private: `overrideSmtpSettings()` / `restoreSmtpSettings()` (in-memory `MAIN_MAIL_*_CONVOMAIL`), `dedupePastedImages()` (core bug), `copyToSent()` |
 | `ConvomailMatcher` | Addresses to contacts and third parties | `parseAddresses()`, `mapEmails()` (per address), `matchRecipients()` (contacts + single third party), `loggedEvents()` (Message-ID → event) |
 | `ConvomailProjectResolver` | Which project a message belongs to | `resolvePage()` (whole page in about 4 queries), `resolve()`, `parentIds()`; `$projects` cache (ref, title, socid) |
+| `ConvomailScheduler` | Send later (6.15) | `schedule()`, `forDraft()`, `cancelForDraft()`, `cancel()`, `listForUser()`, `runDue()` (scheduled job) |
 | `ConvomailLogger` | Write agenda events + link rows | `logSent()`, `logReceived()`, `fetchReplyTarget()` |
 | `ConvomailTracker` | Open tracking | `isEnabled()`, `newKey()`, `pixelHtml()`, `requestKind()` (`classify()` of the request: `signedIn()`, `ownRanges()`, user agent), `recordOpen($key, $kind)` (counted kinds update the counters; the first creates `AC_CONVOMAIL_OPENED`; every load goes in `open_detail`), `opens()` / `openOf()` (count, first and last open, kinds, latest loads), `openText()`, `recentText()`, `openIcon()`, `networkPatterns()` — shown on mailbox rows, the message, the conversation and the event card |
 | `ConvomailUnread` | Unread indicator of the top bar (6.2c) | `mailboxes($user, $param)` (usable mailboxes and the chosen ones; also used by the Combined Inbox), `summary()`, `markAllRead($user, $maxuids, $mode, $param)`, `clearCache()` |
@@ -412,13 +415,19 @@ Spec, decisions and tests: [CONTEXT-PANEL.md](CONTEXT-PANEL.md).
    - **Open documents**: per `openRules()`, in two `UNION ALL` queries.
 4. `hookCards()` runs hook `convomailContextPanel` (context `convomailcontext`, parameters `msgid, socid, contactid, projectid, records`); modules print cards into `resPrint`.
 
+### 6.15 Send later, Undo send, checks before sending
+1. **Checks and Undo** are the compose script's (`js/convomail-compose.js`), set up on `#cm-sendchecks` (`CONVOMAIL_CHECK_ATTACHMENT`, missing = on; `CONVOMAIL_VISIBLE_RECIPIENTS`, missing = 10; `CONVOMAIL_UNDO_SEND`, missing = 5 seconds). On submit by Send or Schedule: an attachment word in the typed text (`splitBody()`: not the signature or quote) with no upload, Dolibarr file, ticked original attachment or main document; more addresses in To, Cc and the user fields than the limit. Each asks in a jQuery UI dialog (Send anyway / Go back). Then Send waits `undo` seconds (Undo, Send now; `beforeunload` asks meanwhile) and posts with `requestSubmit()`, after the submit event (a submit asked for during one is ignored). Core's double-submit guard skips the prevented submit.
+2. **Send later**: `compose.php` with `sendlater` and `sendat` (`YYYY-MM-DDTHH:MM`, user time zone, 1 minute to a year ahead) validates as a send, saves the draft as Save draft does (Document Browser files attached, not linked), then `ConvomailScheduler::schedule()` with the draft's UID and Message-ID, and goes back to `backtopage`. Saving, sending or scheduling from a form whose draft was scheduled cancels that schedule; opening a scheduled draft in compose cancels it too, with a notice.
+3. The scheduled job *ConvomailCronSendScheduled* (`ConvomailScheduler::runDue()`, every minute) takes up to 20 due rows, each with `UPDATE … status = 2 WHERE status = 0` so two runs never send one twice (rows left sending 15 minutes are tried again). `sendOne()` loads the user (active, `message->send`, `canSend()` on the account), fetches the draft and checks its Message-ID, rebuilds it as compose's draft mode does (`cleanBody(false, true, true)`, attachments and images too large to embed through `convomail_virus_free()`, context of the `X-Convomail-Draft` header), sends with `ConvomailTransport::send()` as that user, `logSent()`, deletes the draft.
+4. `user_accounts.php` lists the user's own waiting and failed rows (`listForUser()`) with Open (compose in draft mode) and Cancel / Remove (`action=cancel_scheduled`, POST, own rows only).
+
 ## 7. Pages and endpoints
 
 | Path | Method | Parameters | Access | Output |
 |---|---|---|---|---|
 | `mailbox.php` | GET | `accountid, folder, role, search, searchbody, page, limit, refresh, uid, showimages`; Combined Inbox: `view=combined, before, after, pos, search, searchbody, refresh, openaccount, uid, showimages` | `account->read`; account usable by user (Combined Inbox: the user's chosen mailboxes, each usable) | Page |
 | `message.php` | GET / POST | `accountid, folder, uid, showimages, action=log\|confirm_log\|confirm_thirdparty, newthirdparty, socid, projectid, contactids[], copyfiles, addr, addrname, addcontact, firstname, lastname, logit` | same | Page |
-| `compose.php` | GET / POST | `socid, contactid, projectid, origin, originid, replyto, accountid, folder, uid, mode, backtopage` (Cancel and a sent email go back there; a path of this site only. Without it, read once when the form opens: the page of this site it was opened from (`HTTP_REFERER`, same-origin policy; not a page opened with an `action` parameter, which Cancel would run again), else what the page was opened with (the project's Emails tab, the third party's card, the event), else the mailbox; a third party picked later, by the form or the user, never decides. Cancel of a reply goes back to the message); POST `action=send, sendto, sendtocc, sendtobcc, subject, message, attachments[], fwdparts[], dbfile[], read_receipt, track_opens` | `message->send`; own account | Page |
+| `compose.php` | GET / POST | `socid, contactid, projectid, origin, originid, replyto, accountid, folder, uid, mode, backtopage` (Cancel and a sent email go back there; a path of this site only. Without it, read once when the form opens: the page of this site it was opened from (`HTTP_REFERER`, same-origin policy; not a page opened with an `action` parameter, which Cancel would run again), else what the page was opened with (the project's Emails tab, the third party's card, the event), else the mailbox; a third party picked later, by the form or the user, never decides. Cancel of a reply goes back to the message); POST `action=send` (with `sendlater` and `sendat`: Send later, 6.15), `sendto, sendtocc, sendtobcc, subject, message, attachments[], fwdparts[], dbfile[], read_receipt, track_opens` | `message->send`; own account | Page |
 | `attachment.php` | GET | `accountid, folder, uid, part, inline` | `account->read`; usable account | File (`nosniff`, sandbox CSP; inline only for png/jpeg/gif/webp) |
 | `project_emails.php` | GET | `id` | project read + private-project check + agenda read | Page |
 | `accounts.php` | GET / POST | `accountid, action=create\|add\|edit\|update\|delete\|confirm_delete\|test\|detectsent\|grant\|revoke\|filing_on\|filing_off\|filing_run\|phpimap_on, userid, cansend, backtocard` | `account->admin` (`phpimap_on`: `$user->admin`) | Page |
@@ -476,6 +485,10 @@ The AJAX files define `NOTOKENRENEWAL`, so the page's CSRF token stays valid for
   | `CONVOMAIL_READ_REASON` | 1 (created on activation and on upgrade; off is stored as 0, a missing constant means on) | Ask a reason before opening another user's mailbox through a read-all or read-subordinates right |
   | `CONVOMAIL_USERS_AS_ATTENDEES` | 0 (unset) | Users in To user(s) / Copy to user(s) are assigned to the email's event (6.1) |
   | `CONVOMAIL_MAILTO_LINKS` | 0 (unset) | Email links (`mailto:`) of Dolibarr's pages open compose (`js/convomail-mailto.js`, loaded by `printTopRightMenu` for users with `message->send`; `compose.php?mailto=`); a modifier key keeps the mail app, and the compose page itself is left alone |
+  | `CONVOMAIL_UNDO_SEND` | 5 (unset) | Seconds Send waits with Undo (0, 5, 10, 20, 30; 0 sends at once) |
+  | `CONVOMAIL_CHECK_ATTACHMENT` | 1 | Ask before sending when the text mentions an attachment and none is attached (0 stored when off) |
+  | `CONVOMAIL_VISIBLE_RECIPIENTS` | 10 (unset) | Ask before sending when To and Cc hold more addresses (0, 5, 10, 20, 50; 0 never) |
+  | `CONVOMAIL_NAME_SCRIPT` | '' | Write a Latin name of a new contact in Greek capitals (`el`) or Serbian Cyrillic (`sr`) |
   | `CONVOMAIL_READ_RECEIPT_DEFAULT` | 0 | Read receipt box ticked by default |
   | `CONVOMAIL_OPEN_TRACKING` | 0 | Open tracking available |
   | `CONVOMAIL_OPEN_IGNORE_IPS` | empty | *Your networks*: addresses and ranges whose image loads are the team's (6.6) |
