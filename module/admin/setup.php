@@ -130,6 +130,22 @@ function convomail_setup_save_namescript($db, $script)
 }
 
 /**
+ * Save a setting that is one of a list of numbers (0 is stored too: it means off, a missing setting the default)
+ *
+ * @param  DoliDB $db      Database
+ * @param  string $name    Constant
+ * @param  int    $value   Value
+ * @param  int[]  $choices Allowed values
+ * @return bool
+ */
+function convomail_setup_save_choice($db, $name, $value, array $choices)
+{
+	global $conf;
+	/** @var Conf $conf */
+	return in_array((int) $value, $choices, true) && dolibarr_set_const($db, $name, (string) ((int) $value), 'chaine', 0, '', $conf->entity) > 0;
+}
+
+/**
  * Store the networks whose opens are not counted (one per line, cleaned)
  *
  * @param  DoliDB $db    Database handler
@@ -168,7 +184,9 @@ if ($action === 'update_general') {
 	$saved = convomail_setup_save_hosts($db, GETPOST('CONVOMAIL_ALLOWED_HOSTS', 'restricthtml'))
 		&& convomail_setup_save_pagesize($db, GETPOSTINT('CONVOMAIL_PAGE_SIZE'))
 		&& convomail_setup_save_pollinterval($db, GETPOSTINT('CONVOMAIL_POLL_INTERVAL'))
-		&& convomail_setup_save_namescript($db, GETPOST('CONVOMAIL_NAME_SCRIPT', 'aZ09'));
+		&& convomail_setup_save_namescript($db, GETPOST('CONVOMAIL_NAME_SCRIPT', 'aZ09'))
+		&& convomail_setup_save_choice($db, 'CONVOMAIL_UNDO_SEND', GETPOSTINT('CONVOMAIL_UNDO_SEND'), convomail_undo_choices())
+		&& convomail_setup_save_choice($db, 'CONVOMAIL_VISIBLE_RECIPIENTS', GETPOSTINT('CONVOMAIL_VISIBLE_RECIPIENTS'), convomail_visible_recipients_choices());
 } elseif ($action === 'update_context') {
 	$saved = convomail_setup_save_context($db, GETPOST('CONVOMAIL_CONTEXT_SECTIONS', 'array:aZ09'), GETPOSTINT('CONVOMAIL_CONTEXT_OPEN_LIMIT'));
 } elseif ($action === 'update_tracking') {
@@ -325,6 +343,18 @@ if ($tab === 'settings') {
 	print convomail_setup_row($langs->trans('ConvomailAddSignature'), $langs->trans('ConvomailAddSignatureDesc'), ajax_constantonoff('CONVOMAIL_ADD_SIGNATURE'));
 	print convomail_setup_row($langs->trans('ConvomailUsersAsAttendees'), $langs->trans('ConvomailUsersAsAttendeesDesc'), ajax_constantonoff('CONVOMAIL_USERS_AS_ATTENDEES'));
 	print convomail_setup_row($langs->trans('ConvomailMailtoLinks'), $langs->trans('ConvomailMailtoLinksDesc'), ajax_constantonoff('CONVOMAIL_MAILTO_LINKS'));
+	$undo = array();
+	foreach (convomail_undo_choices() as $seconds) {
+		$undo[$seconds] = $seconds ? $langs->trans('ConvomailUndoSeconds', $seconds) : $langs->trans('ConvomailUndoOff');
+	}
+	print convomail_setup_row($langs->trans('ConvomailUndoSetting'), $langs->trans('ConvomailUndoSettingDesc'), $form->selectarray('CONVOMAIL_UNDO_SEND', $undo, convomail_undo_seconds(), 0, 0, 0, '', 0, 0, 0, '', 'minwidth150'));
+	// Off stores 0 instead of deleting the constant: a missing one means on
+	print convomail_setup_row($langs->trans('ConvomailCheckAttachmentSetting'), $langs->trans('ConvomailCheckAttachmentSettingDesc'), ajax_constantonoff('CONVOMAIL_CHECK_ATTACHMENT', array(), null, 0, 0, 0, 2, 0, 1));
+	$visible = array();
+	foreach (convomail_visible_recipients_choices() as $n) {
+		$visible[$n] = $n ? $langs->trans('ConvomailVisibleAbove', $n) : $langs->trans('ConvomailVisibleNever');
+	}
+	print convomail_setup_row($langs->trans('ConvomailVisibleSetting'), $langs->trans('ConvomailVisibleSettingDesc'), $form->selectarray('CONVOMAIL_VISIBLE_RECIPIENTS', $visible, convomail_visible_recipients_max(), 0, 0, 0, '', 0, 0, 0, '', 'minwidth150'));
 	print '</table></div><br>';
 
 	// Privacy: when a user opens another user's mailbox through a read right (always recorded; the reason asked unless turned off)

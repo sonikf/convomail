@@ -98,6 +98,8 @@ class modConvomail extends DolibarrModules
 			13 => array('CONVOMAIL_READ_REASON', 'chaine', '1', 'Ask a reason before opening another user\'s mailbox', 0, 'current', 0),
 			// Off is stored as 0 too: a missing constant still shows amounts on the context panel's cards
 			14 => array('CONVOMAIL_CONTEXT_AMOUNTS', 'chaine', '1', 'Show amounts on the context panel', 0, 'current', 0),
+			// Off is stored as 0 too: a missing constant still checks for a missing attachment before sending
+			15 => array('CONVOMAIL_CHECK_ATTACHMENT', 'chaine', '1', 'Ask before sending an email that mentions an attachment but has none', 0, 'current', 0),
 		);
 
 		// Mail accounts tab on the user card
@@ -145,6 +147,22 @@ class modConvomail extends DolibarrModules
 				'status'        => 1,
 				'test'          => 'isModEnabled("convomail")',
 				'priority'      => 50,
+			),
+			// Send later: sends the emails whose time has come (how close to the minute depends on how often the
+			// server runs Dolibarr's scheduled jobs)
+			2 => array(
+				'label'         => 'ConvomailCronSendScheduled',
+				'jobtype'       => 'method',
+				'class'         => '/convomail/class/convomailscheduler.class.php',
+				'objectname'    => 'ConvomailScheduler',
+				'method'        => 'runDue',
+				'parameters'    => '',
+				'comment'       => 'ConvomailCronSendScheduledHelp',
+				'frequency'     => 1,
+				'unitfrequency' => 60,
+				'status'        => 1,
+				'test'          => 'isModEnabled("convomail")',
+				'priority'      => 30,
 			),
 		);
 
@@ -400,6 +418,9 @@ class modConvomail extends DolibarrModules
 			}
 			if (getDolGlobalString('CONVOMAIL_CONTEXT_AMOUNTS') === '') {
 				dolibarr_set_const($this->db, 'CONVOMAIL_CONTEXT_AMOUNTS', '1', 'chaine', 0, 'Show amounts on the context panel', $conf->entity);
+			}
+			if (getDolGlobalString('CONVOMAIL_CHECK_ATTACHMENT') === '') {
+				dolibarr_set_const($this->db, 'CONVOMAIL_CHECK_ATTACHMENT', '1', 'chaine', 0, 'Ask before sending an email that mentions an attachment but has none', $conf->entity);
 			}
 
 			$this->delete_menus();

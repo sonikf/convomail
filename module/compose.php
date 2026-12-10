@@ -118,6 +118,10 @@ $srcuid    = GETPOSTINT('uid');
 $mode      = GETPOST('mode', 'aZ09');
 // Draft, template, edit as new: the message is copied into the form instead of being answered
 $copymode  = in_array($mode, array('draft', 'template', 'asnew'), true);
+// Send later: the email waits in Drafts until its time (ConvomailScheduler)
+if ($action === 'send' && GETPOST('sendlater', 'alpha') !== '') {
+	$action = 'sendlater';
+}
 // Save draft, Save as template (buttons of the form), in the background when posted by the script
 if ($action === 'send' && in_array(GETPOST('cmsave', 'aZ09'), array('draft', 'template'), true)) {
 	$action = 'save'.GETPOST('cmsave', 'aZ09');
@@ -159,7 +163,7 @@ if ($srcuid > 0 && $srcfolder !== '' && in_array($mode, array('reply', 'replyall
 	$srcattachmentbase = dol_buildpath('/convomail/attachment.php', 2).'?accountid='.((int) $srcaccount->id).'&folder='.urlencode($srcfolder).'&uid='.((int) $srcuid);
 	$srcrenderer = new ConvomailRenderer($srcclient, $srcfolder, $srcuid, $srcmessage, $srcattachmentbase);
 	$srcaccountid = (int) $srcaccount->id;
-	if (GETPOSTINT('accountid') <= 0 || !in_array($action, array('send', 'savedraft', 'savetemplate'), true)) {
+	if (GETPOSTINT('accountid') <= 0 || !in_array($action, array('send', 'sendlater', 'savedraft', 'savetemplate'), true)) {
 		$accountid = $srcaccount->canSend($user) ? (int) $srcaccount->id : 0;
 	}
 
@@ -204,6 +208,17 @@ if ($replyevent) {
 $draftaccountid = GETPOSTISSET('draftuid') ? GETPOSTINT('draftaccountid') : ($mode === 'draft' ? $srcaccountid : 0);
 $draftfolder = GETPOSTISSET('draftuid') ? GETPOST('draftfolder', 'restricthtml') : ($mode === 'draft' ? $srcfolder : '');
 $draftuid = GETPOSTISSET('draftuid') ? GETPOSTINT('draftuid') : ($mode === 'draft' ? $srcuid : 0);
+
+// A scheduled draft opened here is no longer scheduled: it may change, and it must not go while being edited
+dol_include_once('/convomail/class/convomailscheduler.class.php');
+$scheduler = new ConvomailScheduler($db);
+$unscheduled = null;
+if ($action == '' && $mode === 'draft' && $srcmessage) {
+	$unscheduled = $scheduler->forDraft($draftaccountid, $draftfolder, $draftuid);
+	if ($unscheduled) {
+		$scheduler->cancelForDraft($draftaccountid, $draftfolder, $draftuid);
+	}
+}
 
 /**
  * Where to go after sending or cancelling, when the page the email was started from is not known
@@ -549,9 +564,20 @@ if ($action === 'savetemplate') {
 	// Without the script the page comes back with what was typed (files have to be added again)
 }
 
-if (in_array($action, array('send', 'savedraft'), true)) {
+if (in_array($action, array('send', 'sendlater', 'savedraft'), true)) {
 	$error = 0;
-	$sending = ($action === 'send');	// a draft is saved as it is: no recipient or subject needed
+	$sending = ($action !== 'savedraft');	// a draft is saved as it is: no recipient or subject needed
+	// Send later: a time in the future, within a year, read in the user's time zone
+	$sendat = 0;
+	if ($action === 'sendlater') {
+		if (preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/', GETPOST('sendat', 'alphanohtml'), $reg)) {
+			$sendat = (int) dol_mktime((int) $reg[4], (int) $reg[5], 0, (int) $reg[2], (int) $reg[3], (int) $reg[1], 'tzuserrel');
+		}
+		if ($sendat < dol_now() + 60 || $sendat > dol_now() + 366 * 86400) {
+			setEventMessages($langs->trans('ConvomailSendLaterBadTime'), null, 'errors');
+			$error++;
+		}
+	}
 	$linkedcount = 0;	// files picked from Dolibarr sent as share links
 	$subject = is_string($subject) ? $subject : '';
 
@@ -676,7 +702,7 @@ if (in_array($action, array('send', 'savedraft'), true)) {
 			}
 			// A draft keeps the files themselves: links are made when it is sent
 			/** @var array{attach:array<int,array<string,mixed>>,link:array<int,array<string,mixed>>} $split */
-			$split = $sending ? DocBrowserService::split($picked, $otherbytes) : array('attach' => $picked, 'link' => array());
+			$split = ($action === 'send') ? DocBrowserService::split($picked, $otherbytes) : array('attach' => $picked, 'link' => array());
 			foreach ($split['attach'] as $copy) {
 				$files[] = array('path' => $copy['path'], 'mime' => $copy['mime'], 'name' => $copy['name']);
 			}
@@ -698,9 +724,9 @@ if (in_array($action, array('send', 'savedraft'), true)) {
 		$files[] = array('path' => $maindoc['path'], 'mime' => $maindoc['mime'], 'name' => $maindoc['name']);
 	}
 
-	if (!$error && !$sending) {
+	if (!$error && $action !== 'send') {
 		// Into the account's Drafts folder, replacing the draft this form was opened from or last saved as; the form's
-		// context goes with it, so it reopens on the same third party and project
+		// context goes with it, so it reopens on the same third party and project. Send later saves it there too.
 		$context = array_filter(array(
 			'socid' => $socid, 'projectid' => $projectid, 'origin' => $origin, 'originid' => $originid, 'contactid' => $contactid,
 			'replyto' => $replyto, 'inreplyto' => $inreplyto, 'receipt' => $readreceipt, 'track' => $trackopens,
@@ -712,11 +738,29 @@ if (in_array($action, array('send', 'savedraft'), true)) {
 			'context' => $context,
 		));
 		$replace = convomail_draft_target($db, $user, $draftaccountid, $draftfolder, $draftuid);
+		// The draft replaced is no longer the email that was scheduled
+		$scheduler->cancelForDraft($draftaccountid, $draftfolder, $draftuid);
 		$stored = ($raw !== '') ? $transport->store($account, $raw, $replace) : null;
 		if (is_dir($upload_dir_tmp)) {
 			dol_delete_dir_recursive($upload_dir_tmp);
 		}
-		if ($stored) {
+		if ($stored && $action === 'sendlater') {
+			$draftmsgid = preg_match('/^Message-ID:\s*<?([^>\r\n]+)>?/mi', $raw, $reg) ? trim($reg[1]) : '';
+			$scheduled = ($stored['uid'] > 0 && $draftmsgid !== '')
+				? $scheduler->schedule($user, $account, $stored['folder'], (int) $stored['uid'], $draftmsgid, $sendat, $subject, implode(', ', array_filter(array($mailto, $mailcc, $mailbcc))))
+				: -1;
+			if ($scheduled > 0) {
+				setEventMessages($langs->trans('ConvomailSendLaterDone', dol_print_date($sendat, 'dayhour', 'tzuserrel'), $stored['folder'], $account->email), null, 'mesgs');
+				header('Location: '.($backtopage !== '' ? $backtopage : convomail_back_url($socid, $projectid, $replyto, (int) $account->id)));
+				exit;
+			}
+			// Saved, but not scheduled: the draft stays, and the form shows it
+			setEventMessages($langs->trans('ConvomailSendLaterFailed', $scheduler->error), null, 'errors');
+			$draftaccountid = (int) $account->id;
+			$draftfolder = $stored['folder'];
+			$draftuid = $stored['uid'];
+			$stored = null;
+		} elseif ($stored) {
 			setEventMessages($langs->trans('ConvomailDraftSaved', $stored['folder'], $account->email), null, 'mesgs');
 			$draftaccountid = (int) $account->id;
 			$draftfolder = $stored['folder'];
@@ -811,6 +855,7 @@ if (in_array($action, array('send', 'savedraft'), true)) {
 			}
 			// Sent: the draft it came from is no longer needed
 			$sentdraft = convomail_draft_target($db, $user, $draftaccountid, $draftfolder, $draftuid);
+			$scheduler->cancelForDraft($draftaccountid, $draftfolder, $draftuid);
 			if ($sentdraft) {
 				ConvomailTransport::deleteDraft($sentdraft[0], $sentdraft[1], $sentdraft[2]);
 			}
@@ -862,6 +907,9 @@ llxHeader(convomail_assets(array('/convomail/css/convomail.css'), array('/convom
 $titles = array('draft' => 'ConvomailEditDraft', 'template' => 'ConvomailFromTemplate', 'asnew' => 'ConvomailEditAsNew', 'reply' => 'ConvomailReply', 'replyall' => 'ConvomailReplyAll', 'forward' => 'ConvomailForward');
 $title = ($srcmessage && isset($titles[$mode])) ? $titles[$mode] : ($replyevent ? 'ConvomailReply' : 'ComposeEmail');
 print load_fiche_titre($langs->trans($title), '', 'email');
+if ($unscheduled) {
+	print '<div class="info">'.img_picto('', 'fa-clock', 'class="pictofixedwidth"').dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailSendLaterUnscheduled', dol_print_date($unscheduled->date_send, 'dayhour', 'tzuserrel'))).'</div>';
+}
 
 if (empty($accounts)) {
 	print '<div class="warning">'.$langs->trans('ConvomailNoAccountYet').' ';
@@ -1126,19 +1174,43 @@ print '</table>';
 // grouped actions, opened and placed by core's own handler on .butAction.dropdown-toggle (lib_head.js.php). The
 // items post in the background when the script runs (js/convomail-compose.js), so the form and its files stay.
 // Send comes first: Enter in a field sends.
-print '<div class="center cm-compose-buttons" data-saving="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailSaving')).'">';
+// Undo send, and the checks before sending (an attachment mentioned but missing, many visible recipients): set up in
+// Convomail setup, run by js/convomail-compose.js; the texts are plain (the script shows them as text)
+$undoseconds = convomail_undo_seconds();
+$checktexts = array();
+foreach (array('UndoSending', 'Undo', 'SendNow', 'Undone', 'CheckAttachment', 'CheckRecipients', 'SendAnyway', 'GoBack', 'NotSentYet') as $k) {
+	$checktexts[$k] = $langs->transnoentitiesnoconv('Convomail'.$k, '%s');	// the script puts the number in
+}
+print '<div class="center cm-compose-buttons" data-saving="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailSaving')).'"';
+print ' data-undo="'.((int) $undoseconds).'" data-checkattach="'.(getDolGlobalString('CONVOMAIL_CHECK_ATTACHMENT', '1') !== '0' ? 1 : 0).'"';
+print ' data-visiblemax="'.convomail_visible_recipients_max().'" data-intro="'.dol_escape_htmltag($intro).'"';
+print ' data-texts="'.dol_escape_htmltag(json_encode($checktexts)).'">';
 print $form->buttonsSaveCancel('Send', '', array(), true);
 print '<div class="dropdown inline-block dropdown-holder">';
 print '<a class="dropdown-toggle butAction" data-toggle="dropdown" title="'.dol_escape_htmltag($langs->trans('ConvomailSendMore')).'">'.$langs->trans('ConvomailSaveMenu').'</a>';
 // butAction anchors, not dropdown-items: core's grouped buttons (Create on an order) render their entries the
 // same way, and the theme's .dropdown-content .butAction rules give them the full-size look and hover
 print '<div class="dropdown-content">';
+print '<a class="butAction" href="#" data-cmlater="1" title="'.dol_escape_htmltag($langs->trans('ConvomailSendLaterHelp')).'">'.$langs->trans('ConvomailSendLater').'</a>';
 print '<a class="butAction" href="#" data-cmsave="draft" title="'.dol_escape_htmltag($langs->trans('ConvomailSaveDraftHelp')).'">'.$langs->trans('ConvomailSaveDraft').'</a>';
 print '<a class="butAction" href="#" data-cmsave="template" title="'.dol_escape_htmltag($langs->trans('ConvomailSaveTemplateHelp')).'">'.$langs->trans('ConvomailSaveTemplate').'</a>';
 print '</div>';
 print '</div>';
 print $form->buttonsSaveCancel('', 'Cancel', array(), true);
 print '<div id="cm-save-status" class="cm-save-status" role="status" aria-live="polite"></div>';
+// Send later: a date and time in the user's time zone (tomorrow 08:00 to start with); the email waits in Drafts
+$openlater = ($action === 'retry' && GETPOST('sendlater', 'alpha') !== '');	// back with an error: still open
+print '<div id="cm-sendlater" class="cm-sendlater"'.($openlater ? '' : ' hidden').'>';
+print '<label for="cm-sendat">'.$langs->trans('ConvomailSendLaterAt').'</label> ';
+$sendatvalue = GETPOST('sendat', 'alphanohtml');
+if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $sendatvalue)) {
+	$sendatvalue = dol_print_date(dol_now() + 86400, '%Y-%m-%d', 'tzuserrel').'T08:00';
+}
+print '<input type="datetime-local" id="cm-sendat" name="sendat"'.($openlater ? '' : ' disabled').' value="'.dol_escape_htmltag($sendatvalue).'" min="'.dol_escape_htmltag(dol_print_date(dol_now() + 120, '%Y-%m-%dT%H:%M', 'tzuserrel')).'"> ';
+print '<input type="submit" class="butAction" name="sendlater" value="'.dol_escape_htmltag($langs->trans('ConvomailSendLaterButton')).'"> ';
+print '<a href="#" class="cm-sendlater-close">'.$langs->trans('Cancel').'</a>';
+print '<div class="opacitymedium small">'.$langs->trans('ConvomailSendLaterNote').'</div>';
+print '</div>';
 print '</div>';
 print '</form>';
 

@@ -31,3 +31,6 @@ DELETE FROM llx_convomail_account_access WHERE fk_usergroup IS NOT NULL AND fk_u
 
 -- Employee leaving: a personal mailbox blocked on departure is deleted on this date by a scheduled job
 ALTER TABLE llx_convomail_account ADD COLUMN date_delete datetime NULL;
+
+-- Send later: emails waiting in Drafts to be sent at a given time (the table and its keys are in
+-- llx_convomail_scheduled.sql and llx_convomail_scheduled.key.sql, which also run on upgrade)

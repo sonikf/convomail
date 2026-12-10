@@ -1584,3 +1584,46 @@ function convomail_save_email_template($db, $user, $subject, $html)
 	$out['error'] = $langs->transnoentitiesnoconv('ErrorLabelAlreadyExists');
 	return $out;
 }
+
+/**
+ * Seconds the compose page waits before sending, with an Undo button (CONVOMAIL_UNDO_SEND; 5 when not set, 0 off)
+ *
+ * @return int
+ */
+function convomail_undo_seconds()
+{
+	$value = getDolGlobalString('CONVOMAIL_UNDO_SEND');
+	return $value === '' ? 5 : (in_array((int) $value, convomail_undo_choices(), true) ? (int) $value : 5);
+}
+
+/**
+ * Choices of Undo send, in seconds (0: off)
+ *
+ * @return int[]
+ */
+function convomail_undo_choices()
+{
+	return array(0, 5, 10, 20, 30);
+}
+
+/**
+ * Above how many addresses in To and Cc the compose page asks before sending (CONVOMAIL_VISIBLE_RECIPIENTS; 10 when
+ * not set, 0 never)
+ *
+ * @return int
+ */
+function convomail_visible_recipients_max()
+{
+	$value = getDolGlobalString('CONVOMAIL_VISIBLE_RECIPIENTS');
+	return $value === '' ? 10 : (in_array((int) $value, convomail_visible_recipients_choices(), true) ? (int) $value : 10);
+}
+
+/**
+ * Choices of the visible recipients check (0: never)
+ *
+ * @return int[]
+ */
+function convomail_visible_recipients_choices()
+{
+	return array(0, 5, 10, 20, 50);
+}

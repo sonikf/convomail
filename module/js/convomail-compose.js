@@ -16,7 +16,7 @@
  *
  * Email templates (fill subject and body above the signature/quote), project contact chips (add to To / Cc),
  * address suggestions while typing in To / Cc / Bcc (jQuery UI autocomplete, as elsewhere in Dolibarr),
- * and the AI writing tools of core's AI module.
+ * the AI writing tools of core's AI module, Send later, the checks before sending and Undo send.
  */
 
 (function () {
@@ -928,4 +928,214 @@
 			});
 		});
 	}
+
+	// Send later, the checks before sending, and Undo send (compose.php sets them up on .cm-compose-buttons)
+	document.addEventListener('DOMContentLoaded', function () {
+		var box = document.querySelector('.cm-compose-buttons');
+		var form = box && box.closest('form');
+		if (!form) {
+			return;
+		}
+		var texts = {};
+		try {
+			texts = JSON.parse(box.getAttribute('data-texts') || '{}');
+		} catch (e) { texts = {}; }
+		var status = document.getElementById('cm-save-status');
+		var sendBtn = form.querySelector('.cm-compose-buttons input[name="save"]');
+
+		// Send later: the item of the Save menu opens the date and time under the buttons
+		var later = document.getElementById('cm-sendlater');
+		var laterItem = box.querySelector('a[data-cmlater]');
+		if (later && laterItem) {
+			laterItem.addEventListener('click', function (ev) {
+				ev.preventDefault();
+				var holder = laterItem.closest('.dropdown-holder');
+				if (holder) {
+					holder.classList.remove('open');
+				}
+				later.hidden = false;
+				at.disabled = false;
+				at.focus();
+			});
+			// Closed, the field is off: an old time in it must not stop a normal send
+			var at = document.getElementById('cm-sendat');
+			later.querySelector('.cm-sendlater-close').addEventListener('click', function (ev) {
+				ev.preventDefault();
+				later.hidden = true;
+				at.disabled = true;
+			});
+			// Enter in the field schedules: the form's first button, the one Enter would use, sends now
+			at.addEventListener('keydown', function (ev) {
+				if (ev.key === 'Enter') {
+					ev.preventDefault();
+					later.querySelector('input[name="sendlater"]').click();
+				}
+			});
+		}
+
+		// Shown in a jQuery UI dialog where core loads it, else the browser's own
+		var ask = function (message, done) {
+			if (window.jQuery && jQuery.fn.dialog) {
+				var buttons = {};
+				buttons[texts.SendAnyway || 'OK'] = function () { jQuery(this).dialog('close'); done(true); };
+				buttons[texts.GoBack || 'Cancel'] = function () { jQuery(this).dialog('close'); done(false); };
+				jQuery('<div>').text(message).dialog({ modal: true, width: 460, buttons: buttons, close: function () { jQuery(this).remove(); } });
+			} else {
+				done(window.confirm(message));
+			}
+		};
+
+		// The words that mean "attached", in the languages Convomail is used in
+		var attachWords = ['attach', 'enclosed', 'συνημμέν', 'επισυν', 'pièce jointe', 'pièces jointes', 'ci-joint', 'anhang', 'angehängt', 'beigefügt',
+			'adjunto', 'adjunta', 'allegat', 'anexo', 'em anexo', 'bijlage', 'załącz', 'вложен', 'прикреп', 'приложен', 'u prilogu', 'прилог'];
+		var hasAttachment = function () {
+			var up = document.getElementById('cm-upload');
+			return !!((up && up.files && up.files.length) || form.querySelector('input[name="dbfile[]"]')
+				|| form.querySelector('input[name="fwdparts[]"]:checked') || form.querySelector('#cm-maindoc:checked'));
+		};
+		var mentionsAttachment = function () {
+			// Only what the user wrote: not the signature or the quoted email
+			var typed = splitBody(editorData(), normalized(box.getAttribute('data-intro') || '')).typed.textContent.toLowerCase();
+			return attachWords.some(function (w) { return typed.indexOf(w) !== -1; });
+		};
+		var visibleCount = function () {
+			var n = 0;
+			['sendto', 'sendtocc'].forEach(function (name) {
+				var input = field(name);
+				n += input ? (input.value.match(/[^\s,;<>"]+@[^\s,;<>"]+/g) || []).length : 0;
+			});
+			['sendtouser', 'sendtoccuser'].forEach(function (name) {
+				var input = field(name);
+				n += input ? input.value.split(',').filter(function (v) { return v.trim() !== ''; }).length : 0;
+			});
+			return n;
+		};
+		var checks = function (done) {
+			var list = [];
+			if (box.getAttribute('data-checkattach') === '1' && !hasAttachment() && mentionsAttachment()) {
+				list.push(texts.CheckAttachment);
+			}
+			var max = parseInt(box.getAttribute('data-visiblemax'), 10) || 0;
+			var count = visibleCount();
+			if (max > 0 && count > max) {
+				list.push(String(texts.CheckRecipients || '').replace('%s', count));
+			}
+			var next = function (i) {
+				if (i >= list.length) {
+					done(true);
+					return;
+				}
+				ask(list[i], function (ok) {
+					if (ok) {
+						next(i + 1);
+					} else {
+						done(false);
+					}
+				});
+			};
+			next(0);
+		};
+
+		// Undo send: the email waits a few seconds in the page, with Undo and Send now, before it is posted
+		var undo = parseInt(box.getAttribute('data-undo'), 10) || 0;
+		var passed = false;
+		var waiting = null;
+		var buttons = function (off) {
+			form.querySelectorAll('.cm-compose-buttons .butAction, .cm-compose-buttons input[type="submit"]').forEach(function (b) {
+				if (!b.closest('#cm-save-status')) {
+					b.classList.toggle('butActionRefused', off);
+					if (b.tagName === 'INPUT') {
+						b.disabled = off;
+					}
+				}
+			});
+		};
+		var leaving = function (ev) {
+			ev.preventDefault();
+			ev.returnValue = texts.NotSentYet || '';
+			return ev.returnValue;
+		};
+		var post = function (submitter) {
+			passed = true;
+			window.removeEventListener('beforeunload', leaving);
+			buttons(false);
+			if (form.requestSubmit) {
+				form.requestSubmit(submitter);
+			} else {
+				submitter.click();
+			}
+		};
+		var countdown = function (submitter) {
+			var left = undo;
+			status.textContent = '';
+			status.className = 'cm-save-status cm-undo';
+			var label = document.createElement('span');
+			var undoBtn = document.createElement('button');
+			undoBtn.type = 'button';
+			undoBtn.className = 'button smallpaddingimp small';
+			undoBtn.textContent = texts.Undo || 'Undo';
+			var nowBtn = document.createElement('button');
+			nowBtn.type = 'button';
+			nowBtn.className = 'button smallpaddingimp small';
+			nowBtn.textContent = texts.SendNow || 'Send now';
+			status.appendChild(label);
+			status.appendChild(document.createTextNode(' '));
+			status.appendChild(undoBtn);
+			status.appendChild(document.createTextNode(' '));
+			status.appendChild(nowBtn);
+			var tick = function () {
+				label.textContent = String(texts.UndoSending || '%s').replace('%s', left);
+			};
+			tick();
+			buttons(true);
+			window.addEventListener('beforeunload', leaving);
+			waiting = setInterval(function () {
+				left--;
+				if (left <= 0) {
+					clearInterval(waiting);
+					waiting = null;
+					post(submitter);
+				} else {
+					tick();
+				}
+			}, 1000);
+			undoBtn.addEventListener('click', function () {
+				clearInterval(waiting);
+				waiting = null;
+				window.removeEventListener('beforeunload', leaving);
+				buttons(false);
+				status.className = 'cm-save-status opacitymedium';
+				status.textContent = texts.Undone || '';
+			});
+			nowBtn.addEventListener('click', function () {
+				clearInterval(waiting);
+				waiting = null;
+				post(submitter);
+			});
+			undoBtn.focus();
+		};
+
+		// The browser has already checked the required fields when submit fires; Cancel and the saves skip all this
+		form.addEventListener('submit', function (ev) {
+			var submitter = ev.submitter;
+			if (passed || waiting || !submitter || (submitter.name !== 'save' && submitter.name !== 'sendlater')) {
+				return;
+			}
+			ev.preventDefault();
+			if (window.CKEDITOR && CKEDITOR.instances.message) {
+				CKEDITOR.instances.message.updateElement();
+			}
+			checks(function (ok) {
+				if (!ok) {
+					return;
+				}
+				if (submitter.name === 'save' && undo > 0 && submitter === sendBtn) {
+					countdown(submitter);
+				} else {
+					// After this submit event: the browser ignores a submit asked for while one is being handled
+					setTimeout(function () { post(submitter); }, 0);
+				}
+			});
+		});
+	});
 })();

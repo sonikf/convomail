@@ -587,3 +587,19 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 .cm-app.cm-readonly [data-cm-bulk="notjunk"], .cm-app.cm-readonly [data-cm-bulk="move"], .cm-app.cm-readonly [data-cm-bulk="flag"],
 .cm-app.cm-readonly [data-cm-row-action="archive"], .cm-app.cm-readonly [data-cm-row-action="junk"], .cm-app.cm-readonly [data-cm-row-action="notjunk"],
 .cm-app.cm-readonly [data-cm-row-action="delete"] { display: none !important; }
+
+/* Send later: the date and time under the compose buttons; Undo send: the countdown in the status line */
+.cm-sendlater {
+	margin-top: 10px;
+	padding: 8px 12px;
+	display: inline-block;
+	border: 1px solid var(--inputbordercolor, #ccc);
+	border-radius: 4px;
+	text-align: left;
+}
+.cm-sendlater input[type="datetime-local"] {
+	margin: 0 6px;
+}
+.cm-save-status.cm-undo {
+	font-weight: bold;
+}

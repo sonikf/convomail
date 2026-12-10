@@ -173,6 +173,15 @@ if ($action == 'save_context' && !GETPOST('cancel', 'alpha') && convomail_contex
 	exit;
 }
 
+// Send later: the user takes back one of their own scheduled emails (it stays in Drafts)
+if ($action == 'cancel_scheduled' && $_SERVER['REQUEST_METHOD'] === 'POST' && (int) $object->id === (int) $user->id) {
+	dol_include_once('/convomail/class/convomailscheduler.class.php');
+	$done = (new ConvomailScheduler($db))->cancel($user, GETPOSTINT('scheduledid'));
+	setEventMessages($langs->trans($done ? 'ConvomailSendLaterCancelled' : 'Error'), null, $done ? 'mesgs' : 'errors');
+	header('Location: '.$_SERVER['PHP_SELF'].'?id='.$object->id.'#cm-scheduled');
+	exit;
+}
+
 if (($action == 'test' || $action == 'detectsent') && $account->id > 0) {
 	convomail_account_test($account, $user, $action == 'test');
 	$action = '';
@@ -307,6 +316,41 @@ if ($action == 'create' || ($action == 'edit' && $account->id > 0)) {
 	print '</table>';
 	print '</div>';
 	print convomail_filing_explanation();
+
+	// Send later: the user's own emails waiting in Drafts for their time, and those that could not be sent
+	if ((int) $object->id === (int) $user->id) {
+		dol_include_once('/convomail/class/convomailscheduler.class.php');
+		$scheduled = (new ConvomailScheduler($db))->listForUser($user);
+		if ($scheduled) {
+			print '<div id="cm-scheduled">';
+			print load_fiche_titre($langs->trans('ConvomailScheduledTitle'), '', 'fa-clock');
+			print '<div class="div-table-responsive-no-min"><table class="noborder centpercent">';
+			print '<tr class="liste_titre"><td>'.$langs->trans('ConvomailSendLaterAt').'</td><td>'.$langs->trans('MailFrom').'</td><td>'.$langs->trans('MailTopic').'</td><td>'.$langs->trans('MailTo').'</td><td>'.$langs->trans('Status').'</td><td></td></tr>';
+			foreach ($scheduled as $row) {
+				$failed = ((int) $row->status === ConvomailScheduler::STATUS_FAILED);
+				$draftlink = dol_buildpath('/convomail/compose.php', 1).'?'.http_build_query(array('mode' => 'draft', 'accountid' => (int) $row->fk_account, 'srcaccountid' => (int) $row->fk_account, 'folder' => $row->draft_folder, 'uid' => (int) $row->draft_uid));
+				print '<tr class="oddeven">';
+				print '<td class="nowraponall">'.dol_print_date($row->date_send, 'dayhour', 'tzuserrel').'</td>';
+				print '<td>'.dol_escape_htmltag($row->account_email).'</td>';
+				print '<td>'.dol_escape_htmltag($row->subject).'</td>';
+				print '<td class="tdoverflowmax300" title="'.dol_escape_htmltag($row->recipients).'">'.dol_escape_htmltag($row->recipients).'</td>';
+				print '<td>'.($failed ? '<span class="error" title="'.dol_escape_htmltag((string) $row->error).'">'.$langs->trans('ConvomailScheduledFailed').'</span><div class="small opacitymedium">'.dol_escape_htmltag(dol_trunc((string) $row->error, 120)).'</div>'
+					: $langs->trans((int) $row->status === ConvomailScheduler::STATUS_SENDING ? 'ConvomailScheduledSending' : 'ConvomailScheduledWaiting')).'</td>';
+				print '<td class="right nowraponall">';
+				print '<a class="editfielda marginrightonly" href="'.dol_escape_htmltag($draftlink).'" title="'.dol_escape_htmltag($langs->trans('ConvomailScheduledOpenHelp')).'">'.img_edit().'</a>';
+				if ((int) $row->status !== ConvomailScheduler::STATUS_SENDING) {
+					print '<form method="POST" class="inline-block" action="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?id='.$object->id).'">';
+					print '<input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="cancel_scheduled"><input type="hidden" name="scheduledid" value="'.((int) $row->rowid).'">';
+					print '<input type="submit" class="button smallpaddingimp" value="'.dol_escape_htmltag($langs->trans($failed ? 'ConvomailScheduledDismiss' : 'ConvomailScheduledCancel')).'">';
+					print '</form>';
+				}
+				print '</td></tr>';
+			}
+			print '</table></div>';
+			print '<div class="opacitymedium small">'.$langs->trans('ConvomailScheduledNote').'</div>';
+			print '</div>';
+		}
+	}
 
 	// Unread indicator of the top bar
 	dol_include_once('/convomail/class/convomailunread.class.php');
