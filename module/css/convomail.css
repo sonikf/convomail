@@ -606,3 +606,11 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 
 /* In a phone app (DoliDroid): nothing in the list is dragged, and a swipe on a row or folder always scrolls */
 .cm-inapp .cm-row, .cm-inapp .cm-folder { -webkit-user-drag: none; touch-action: pan-x pan-y; }
+/* and on a phone the list scrolls inside the mailbox, which fills the screen (height set by js/convomail.js): the
+   app's web view scrolls a box, as in the wider layout, where this page would not scroll */
+@media (max-width: 767px) {
+	.cm-app.cm-inapp { display: flex; flex-direction: column; height: var(--cm-apph, calc(100vh - 60px)); overflow: hidden; }
+	.cm-app.cm-inapp > .cm-folders { flex: 0 0 auto; }
+	.cm-app.cm-inapp > .cm-list { flex: 1 1 auto; min-height: 0; }
+	.cm-app.cm-inapp .cm-rows { overflow-y: auto; overscroll-behavior: contain; }
+}

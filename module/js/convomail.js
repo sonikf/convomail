@@ -798,6 +798,23 @@
 		}
 
 		var app = qs('.cm-app');
+		// In a phone app (DoliDroid) the mailbox fills the screen below the page header and its list scrolls by itself,
+		// as on a wider screen: its web view scrolls a box but not this page (css: .cm-inapp)
+		if (app && app.classList.contains('cm-inapp')) {
+			var fit = function () {
+				var top = app.getBoundingClientRect().top + window.scrollY;
+				var height = Math.max(320, Math.floor(window.innerHeight - top - 4));
+				app.style.setProperty('--cm-apph', height + 'px');
+				// What the page adds below (its padding) comes off too, so the page itself never scrolls
+				var over = document.documentElement.scrollHeight - window.innerHeight;
+				if (over > 0) {
+					app.style.setProperty('--cm-apph', Math.max(320, height - over) + 'px');
+				}
+			};
+			fit();
+			window.addEventListener('resize', fit);
+			window.addEventListener('orientationchange', fit);
+		}
 		if (!app) {
 			// Full-page message view: actions go back to the list when done
 			var view = qs('.cm-view[data-page="1"]');
