@@ -1,5 +1,6 @@
 <?php
 /* Copyright (C) 2026 DPG Supply
+ * Copyright (C) 2026 Nick Fragoulis
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -356,6 +357,31 @@ if ($action == 'create' || ($action == 'edit' && $account->id > 0)) {
 	print '<div class="center margintoponly">'.$form->buttonsSaveCancel('Save', '', array(), true).'</div>';
 	print '</form>';
 	print '</div>';
+
+	// Email links of other sites and apps: the browser's own choice (registerProtocolHandler), so for the user himself only
+	if ((int) $object->id === (int) $user->id && $user->hasRight('convomail', 'message', 'send')) {
+		print '<div id="cm-mailto-handler">';
+		print load_fiche_titre($langs->trans('ConvomailMailtoHandlerTitle'), '', 'fa-at');
+		print '<p>'.$langs->trans('ConvomailMailtoHandlerDesc').'</p>';
+		print '<button type="button" class="button smallpaddingimp" id="cm-mailto-register" data-url="'.dol_escape_htmltag(dol_buildpath('/convomail/compose.php', 1).'?mailto=%s').'">'.$langs->trans('ConvomailMailtoHandlerButton').'</button>';
+		print ' <span id="cm-mailto-result" class="opacitymedium" data-done="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailMailtoHandlerAsked')).'" data-unavailable="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailMailtoHandlerUnavailable')).'"></span>';
+		print '<script nonce="'.getNonce().'">(function () {
+			var btn = document.getElementById("cm-mailto-register"), out = document.getElementById("cm-mailto-result");
+			btn.addEventListener("click", function () {
+				try {
+					navigator.registerProtocolHandler("mailto", btn.getAttribute("data-url"));
+					out.textContent = out.getAttribute("data-done");
+				} catch (e) {
+					out.textContent = out.getAttribute("data-unavailable");
+				}
+			});
+			if (!navigator.registerProtocolHandler || !window.isSecureContext) {
+				btn.disabled = true;
+				out.textContent = out.getAttribute("data-unavailable");
+			}
+		})();</script>';
+		print '</div>';
+	}
 
 	// Context panel beside the open email (offered by the admin in Convomail setup)
 	if (convomail_context_available()) {
