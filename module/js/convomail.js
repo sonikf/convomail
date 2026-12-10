@@ -214,6 +214,69 @@
 		qsa('iframe.convomail-body', split).forEach(fit);
 	}
 
+	/*
+	 * Narrow screens: swipe the open panel to the right to close it, as a native side sheet. Only a move that is
+	 * mostly horizontal counts, so scrolling the cards never closes it; a third of its width or a flick closes it,
+	 * anything less springs back.
+	 */
+	var swipe = null;
+	document.addEventListener('pointerdown', function (ev) {
+		var panel = ev.target.closest('aside.cm-context.cm-context-forced');
+		if (!panel || ev.pointerType === 'mouse' || !ev.isPrimary || ev.target.closest('input, select, textarea')) {
+			return;
+		}
+		swipe = { panel: panel, id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: Date.now(), dx: 0, active: false };
+	});
+	document.addEventListener('pointermove', function (ev) {
+		if (!swipe || ev.pointerId !== swipe.id) {
+			return;
+		}
+		var dx = ev.clientX - swipe.x;
+		var dy = ev.clientY - swipe.y;
+		if (!swipe.active) {
+			if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+				swipe = null;	// a scroll
+				return;
+			}
+			if (dx < 10 || dx < Math.abs(dy) * 1.5) {
+				return;
+			}
+			swipe.active = true;
+			swipe.panel.classList.add('cm-context-swiping');
+		}
+		swipe.dx = Math.max(0, dx);
+		swipe.panel.style.transform = 'translateX(' + swipe.dx + 'px)';
+	});
+	function endSwipe(ev) {
+		if (!swipe || ev.pointerId !== swipe.id) {
+			return;
+		}
+		var s = swipe;
+		swipe = null;
+		if (!s.active) {
+			return;
+		}
+		var panel = s.panel;
+		// The finger may lift on a link: that ends the swipe, it is not a tap (browsers that send a click send it at once)
+		var noclick = function (c) { c.preventDefault(); c.stopPropagation(); };
+		document.addEventListener('click', noclick, true);
+		window.setTimeout(function () { document.removeEventListener('click', noclick, true); }, 50);
+		var close = ev.type === 'pointerup' && (s.dx > panel.offsetWidth / 3 || s.dx / Math.max(1, Date.now() - s.t) > 0.5);
+		panel.classList.remove('cm-context-swiping');
+		panel.classList.add('cm-context-settling');
+		panel.style.transform = close ? 'translateX(100%)' : '';
+		window.setTimeout(function () {
+			panel.classList.remove('cm-context-settling');
+			panel.style.transform = '';
+			var split = panel.closest('.cm-split');
+			if (close && split) {
+				setContext(split, false);
+			}
+		}, 180);
+	}
+	document.addEventListener('pointerup', endSwipe);
+	document.addEventListener('pointercancel', endSwipe);
+
 	document.addEventListener('click', function (ev) {
 		var btn = ev.target.closest('[data-cm-context-toggle], [data-cm-context-close]');
 		var split = btn ? btn.closest('.cm-split') : null;
