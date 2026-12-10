@@ -54,6 +54,7 @@ dol_include_once('/convomail/class/hordemailboxclient.class.php');
 dol_include_once('/convomail/class/convomailoauth.class.php');
 dol_include_once('/convomail/class/convomailcreator.class.php');
 dol_include_once('/convomail/class/convomailtracker.class.php');
+dol_include_once('/convomail/class/convomailcontext.class.php');
 
 $langs->loadLangs(array('admin', 'mails', 'convomail@convomail'));
 
@@ -62,9 +63,9 @@ if (!$user->admin) {
 }
 
 $action = GETPOST('action', 'aZ09');
-// Tabs of the page (convomail_admin_prepare_head()): settings, tools, tracking, oauth
+// Tabs of the page (convomail_admin_prepare_head()): settings, tools, context, tracking, oauth
 $tab = GETPOST('tab', 'aZ09');
-if (!in_array($tab, array('settings', 'tools', 'tracking', 'oauth'), true)) {
+if (!in_array($tab, array('settings', 'tools', 'context', 'tracking', 'oauth'), true)) {
 	$tab = 'settings';
 }
 $backurl = dol_buildpath('/convomail/admin/setup.php', 1).($tab !== 'settings' ? '?tab='.$tab : '');
@@ -127,12 +128,32 @@ function convomail_setup_save_networks($db, $value)
 	return dolibarr_set_const($db, ConvomailTracker::SETTING_OWN_NETWORKS, $nets, 'chaine', 0, '', $conf->entity) > 0;
 }
 
+/**
+ * Store what the context panel shows: its sections ('' = all) and the open documents per type
+ *
+ * @param  DoliDB   $db       Database handler
+ * @param  string[] $sections Ticked sections
+ * @param  int      $limit    Open documents per type
+ * @return bool
+ */
+function convomail_setup_save_context($db, array $sections, $limit)
+{
+	global $conf;
+	/** @var Conf $conf */
+	$kept = array_values(array_intersect(ConvomailContext::SECTIONS, $sections));
+	$value = count($kept) === count(ConvomailContext::SECTIONS) ? '' : (empty($kept) ? 'none' : implode(',', $kept));
+	return dolibarr_set_const($db, 'CONVOMAIL_CONTEXT_SECTIONS', $value, 'chaine', 0, '', $conf->entity) >= 0
+		&& dolibarr_set_const($db, 'CONVOMAIL_CONTEXT_OPEN_LIMIT', (string) max(0, min(10, (int) $limit)), 'chaine', 0, '', $conf->entity) > 0;
+}
+
 // The settings with a value (the switches save themselves): one Save per tab
 $saved = null;
 if ($action === 'update_general') {
 	$saved = convomail_setup_save_hosts($db, GETPOST('CONVOMAIL_ALLOWED_HOSTS', 'restricthtml'))
 		&& convomail_setup_save_pagesize($db, GETPOSTINT('CONVOMAIL_PAGE_SIZE'))
 		&& convomail_setup_save_pollinterval($db, GETPOSTINT('CONVOMAIL_POLL_INTERVAL'));
+} elseif ($action === 'update_context') {
+	$saved = convomail_setup_save_context($db, GETPOST('CONVOMAIL_CONTEXT_SECTIONS', 'array:aZ09'), GETPOSTINT('CONVOMAIL_CONTEXT_OPEN_LIMIT'));
 } elseif ($action === 'update_tracking') {
 	$saved = convomail_setup_save_networks($db, GETPOST(ConvomailTracker::SETTING_OWN_NETWORKS, 'restricthtml'));
 } elseif ($action === 'update_oauth') {
@@ -295,7 +316,7 @@ if ($tab === 'settings') {
 	print convomail_setup_row($langs->trans('DebugMode'), $langs->trans('DebugModeDesc'), ajax_constantonoff('CONVOMAIL_DEBUG_MODE'));
 	print '</table></div>';
 
-	print '<div class="center"><input type="submit" class="button button-save" value="'.$langs->trans('Save').'"></div>';
+	print $form->buttonsSaveCancel('Save', '');
 	print '</form>';
 } elseif ($tab === 'tools') {
 	// "From this email" tools of the reading pane: an admin can hide those not used here (they save at once)
@@ -335,7 +356,35 @@ if ($tab === 'settings') {
 	print convomail_setup_row($langs->trans('ConvomailOpenOwnNetworks'), $langs->trans('ConvomailOpenOwnNetworksDesc', ConvomailTracker::LOGIN_IP_DAYS),
 		'<textarea name="'.ConvomailTracker::SETTING_OWN_NETWORKS.'" rows="3" class="quatrevingtpercent">'.dol_escape_htmltag(implode("\n", ConvomailTracker::networkPatterns(getDolGlobalString(ConvomailTracker::SETTING_OWN_NETWORKS))), 0, 1).'</textarea>', 'tdtop');
 	print '</table></div>';
-	print '<div class="center"><input type="submit" class="button button-save" value="'.$langs->trans('Save').'"></div>';
+	print $form->buttonsSaveCancel('Save', '');
+	print '</form>';
+} elseif ($tab === 'context') {
+	// Context panel beside the open email: offered or not, shown by default or not (each user can choose), and what it shows
+	print convomail_setup_section($langs->trans('ConvomailContextPanel'), 'fa-columns', $langs->trans('ConvomailContextSetupIntro'));
+	print convomail_setup_row($langs->trans('ConvomailContextSetting'), $langs->trans('ConvomailContextSettingDesc'), ajax_constantonoff('CONVOMAIL_CONTEXT_PANEL'));
+	print convomail_setup_row($langs->trans('ConvomailContextDefaultSetting'), $langs->trans('ConvomailContextDefaultSettingDesc'), ajax_constantonoff('CONVOMAIL_CONTEXT_PANEL_DEFAULT'));
+	// Off stores 0 instead of deleting the constant: a missing one means on (ConvomailContext::showAmounts())
+	print convomail_setup_row($langs->trans('ConvomailContextAmountsSetting'), $langs->trans('ConvomailContextAmountsSettingDesc'), ajax_constantonoff('CONVOMAIL_CONTEXT_AMOUNTS', array(), null, 0, 0, 0, 2, 0, 1));
+	print '</table></div><br>';
+
+	print '<form method="POST" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?tab=context">';
+	print '<input type="hidden" name="token" value="'.newToken().'">';
+	print '<input type="hidden" name="action" value="update_context">';
+	print convomail_setup_section($langs->trans('ConvomailContextShownTitle'), 'fa-th-list');
+	$shown = ConvomailContext::sections();
+	$boxes = '';
+	foreach (ConvomailContext::SECTIONS as $section) {
+		$boxes .= '<label class="nowraponall"><input type="checkbox" name="CONVOMAIL_CONTEXT_SECTIONS[]" value="'.$section.'"'.(in_array($section, $shown, true) ? ' checked' : '').'> ';
+		$boxes .= $langs->trans('ConvomailContextSection_'.$section).'</label><br>';
+	}
+	print convomail_setup_row($langs->trans('ConvomailContextSectionsSetting'), $langs->trans('ConvomailContextSectionsSettingDesc'), $boxes, 'tdtop');
+	$limits = array();
+	for ($i = 0; $i <= 10; $i++) {
+		$limits[$i] = (string) $i;
+	}
+	print convomail_setup_row($langs->trans('ConvomailContextOpenLimitSetting'), $langs->trans('ConvomailContextOpenLimitSettingDesc'), $form->selectarray('CONVOMAIL_CONTEXT_OPEN_LIMIT', $limits, ConvomailContext::openLimit(), 0, 0, 0, '', 0, 0, 0, '', 'width75'));
+	print '</table></div>';
+	print $form->buttonsSaveCancel('Save', '');
 	print '</form>';
 } else {
 	// Sign in with Google / Microsoft 365: which core OAuth app (Home > Setup > OAuth) each provider uses
@@ -352,7 +401,7 @@ if ($tab === 'settings') {
 	print convomail_setup_row($langs->trans('ConvomailOAuthRedirectUri'), $langs->trans('ConvomailOAuthRedirectUriDesc'),
 		'<input type="text" class="quatrevingtpercent" readonly value="'.dol_escape_htmltag(ConvomailOAuth::redirectUri()).'" onclick="this.select()">');
 	print '</table></div>';
-	print '<div class="center"><input type="submit" class="button button-save" value="'.$langs->trans('Save').'"></div>';
+	print $form->buttonsSaveCancel('Save', '');
 	print '</form>';
 }
 

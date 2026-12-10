@@ -165,9 +165,9 @@ class ConvomailSearch
 		$h .= '<label>'.$langs->trans('ConvomailFilterSince').'<input type="date" name="fsince" value="'.dol_escape_htmltag($parsed['since']).'"></label>';
 		$h .= '<label>'.$langs->trans('ConvomailFilterUntil').'<input type="date" name="funtil" value="'.dol_escape_htmltag($parsed['until']).'"></label>';
 		$h .= '<div class="cm-filter-buttons">';
-		$h .= '<button type="submit" class="button small">'.$langs->trans('ConvomailFilterApply').'</button>';
+		$h .= '<button type="submit" class="button small smallpaddingimp">'.$langs->trans('ConvomailFilterApply').'</button>';
 		if ($active || $parsed['words'] !== '') {
-			$h .= ' <a class="button button-cancel small" href="'.dol_escape_htmltag($clearurl).'">'.$langs->trans('ConvomailFilterClear').'</a>';
+			$h .= ' <a class="button small smallpaddingimp button-cancel" href="'.dol_escape_htmltag($clearurl).'">'.$langs->trans('ConvomailFilterClear').'</a>';
 		}
 		$h .= '</div></div></details>';
 		return $h;

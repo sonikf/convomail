@@ -114,6 +114,10 @@ if ($action === 'setdisplay' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	if (GETPOSTISSET('contactmark')) {
 		$display['CONVOMAIL_HIDE_CONTACTMARK'] = GETPOSTINT('contactmark') ? '' : '1';
 	}
+	// Context panel: stored only when the box was changed (the whole menu posts), so the setup default keeps applying otherwise
+	if (GETPOSTISSET('context') && convomail_context_available() && (bool) GETPOSTINT('context') !== convomail_context_panel()) {
+		$display['CONVOMAIL_CONTEXT_PANEL'] = GETPOSTINT('context') ? 'on' : 'off';
+	}
 	if (!empty($display)) {
 		dol_set_user_param($db, $conf, $user, $display);
 	}
@@ -334,7 +338,7 @@ print $form->selectarray('accountid', $options, $account->id, 0, 0, 0, '', 0, 0,
 print '</form>';
 $cansend = (bool) $user->hasRight('convomail', 'message', 'send');
 if ($cansend) {
-	print '<a class="cm-compose" href="'.dol_buildpath('/convomail/compose.php', 1).'?accountid='.((int) $account->id).'">'.img_picto('', 'fa-pen', 'class="pictofixedwidth"').$langs->trans('ComposeEmail').'</a>';
+	print '<a class="cm-compose" href="'.dol_escape_htmltag(dol_buildpath('/convomail/compose.php', 1).'?accountid='.((int) $account->id).'&backtopage='.urlencode(dol_buildpath('/convomail/mailbox.php', 1).'?accountid='.((int) $account->id).'&folder='.urlencode((string) $folder))).'">'.img_picto('', 'fa-pen', 'class="pictofixedwidth"').$langs->trans('ComposeEmail').'</a>';
 }
 $hastree = false;
 foreach ($folders as $f) {

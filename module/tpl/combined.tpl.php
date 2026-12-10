@@ -196,7 +196,7 @@ print '<form method="GET" action="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'" 
 print $form->selectarray('accountid', $options, 'combined', 0, 0, 0, '', 0, 0, 0, '', 'cm-account', 0);
 print '</form>';
 if ($user->hasRight('convomail', 'message', 'send')) {
-	print '<a class="cm-compose" href="'.dol_buildpath('/convomail/compose.php', 1).'">'.img_picto('', 'fa-pen', 'class="pictofixedwidth"').$langs->trans('ComposeEmail').'</a>';
+	print '<a class="cm-compose" href="'.dol_escape_htmltag(dol_buildpath('/convomail/compose.php', 1).'?backtopage='.urlencode(dol_buildpath('/convomail/mailbox.php', 1).'?view=combined')).'">'.img_picto('', 'fa-pen', 'class="pictofixedwidth"').$langs->trans('ComposeEmail').'</a>';
 }
 print '<nav class="cm-folderlist cm-combined-folders">';
 print '<a href="'.dol_escape_htmltag($base).'" class="cm-folder cm-folder-combined active" draggable="false">'.img_picto('', 'fa-inbox', 'class="pictofixedwidth"').$langs->trans('ConvomailCombinedInbox').'</a>';
