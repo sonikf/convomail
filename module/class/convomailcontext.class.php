@@ -819,6 +819,7 @@ class ConvomailContext
 
 		$langs->loadLangs(array('propal', 'orders', 'bills', 'contracts', 'interventions', 'ticket'));
 		$lines = '';
+		$alreadypaid = -1.0;	// core's "not given"; set for invoices below
 		$late = method_exists($object, 'hasDelay') && $object->hasDelay();
 		$amount = self::amount($object->total_ht ?? null);
 		if ($object instanceof Propal) {
@@ -831,8 +832,9 @@ class ConvomailContext
 		} elseif ($object instanceof Facture) {
 			$lines .= self::line($langs->trans('Date'), self::day($object->date));
 			$lines .= self::line($langs->trans('ConvomailContextDue'), self::day($object->date_lim_reglement).($late ? ' '.img_warning($langs->trans('Late')) : ''), $late ? 'cm-ctx-late' : '');
+			$alreadypaid = (float) $object->total_ttc - (float) $object->getRemainToPay();
 			if ((int) $object->status === Facture::STATUS_VALIDATED && self::showAmounts()) {
-				$lines .= self::line($langs->trans('ConvomailContextRemainToPay'), self::amount($object->getRemainToPay()));
+				$lines .= self::line($langs->trans('ConvomailContextRemainToPay'), self::amount((float) $object->total_ttc - $alreadypaid));
 			}
 		} elseif ($object instanceof SupplierProposal) {
 			$lines .= self::line($langs->trans('Date'), self::day($object->date_validation ?: $object->date_creation));
@@ -842,8 +844,9 @@ class ConvomailContext
 		} elseif ($object instanceof FactureFournisseur) {
 			$lines .= self::line($langs->trans('Date'), self::day($object->date));
 			$lines .= self::line($langs->trans('ConvomailContextDue'), self::day($object->date_echeance).($late ? ' '.img_warning($langs->trans('Late')) : ''), $late ? 'cm-ctx-late' : '');
+			$alreadypaid = (float) $object->total_ttc - (float) $object->getRemainToPay();
 			if ((int) $object->status === FactureFournisseur::STATUS_VALIDATED && self::showAmounts()) {
-				$lines .= self::line($langs->trans('ConvomailContextRemainToPay'), self::amount($object->getRemainToPay()));
+				$lines .= self::line($langs->trans('ConvomailContextRemainToPay'), self::amount((float) $object->total_ttc - $alreadypaid));
 			}
 		} elseif ($object instanceof Ticket) {
 			$amount = '';
@@ -867,7 +870,9 @@ class ConvomailContext
 
 		$h = '<div class="cm-ctx-card">';
 		$h .= '<div class="cm-ctx-card-head"><span class="cm-ctx-ref">'.self::link($type, $object).'</span>';
-		$h .= '<span class="cm-ctx-status">'.$object->getLibStatut(5).'</span></div>';
+		// Invoices need the amount paid, as core's lists pass it: without it an unpaid one shows "Started"
+		$status = ($object instanceof Facture || $object instanceof FactureFournisseur) ? $object->getLibStatut(5, $alreadypaid) : $object->getLibStatut(5);
+		$h .= '<span class="cm-ctx-status">'.$status.'</span></div>';
 		$h .= '<div class="cm-ctx-lines">'.$lines.'</div>';
 		if (!empty($reasons)) {
 			$h .= '<div class="cm-ctx-reasons">';
