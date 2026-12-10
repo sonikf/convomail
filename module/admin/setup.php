@@ -55,6 +55,7 @@ dol_include_once('/convomail/class/convomailoauth.class.php');
 dol_include_once('/convomail/class/convomailcreator.class.php');
 dol_include_once('/convomail/class/convomailtracker.class.php');
 dol_include_once('/convomail/class/convomailcontext.class.php');
+dol_include_once('/convomail/class/convomailpersonname.class.php');
 
 $langs->loadLangs(array('admin', 'mails', 'convomail@convomail'));
 
@@ -114,6 +115,21 @@ function convomail_setup_save_pollinterval($db, $interval)
 }
 
 /**
+ * Save the language Latin names of new contacts are written in (a key of ConvomailPersonName::SCRIPTS, or none)
+ *
+ * @param  DoliDB $db     Database
+ * @param  string $script Language code
+ * @return bool
+ */
+function convomail_setup_save_namescript($db, $script)
+{
+	global $conf;
+	/** @var Conf $conf */
+	$script = isset(ConvomailPersonName::SCRIPTS[$script]) ? $script : '';
+	return dolibarr_set_const($db, 'CONVOMAIL_NAME_SCRIPT', $script, 'chaine', 0, '', $conf->entity) >= 0;
+}
+
+/**
  * Store the networks whose opens are not counted (one per line, cleaned)
  *
  * @param  DoliDB $db    Database handler
@@ -151,7 +167,8 @@ $saved = null;
 if ($action === 'update_general') {
 	$saved = convomail_setup_save_hosts($db, GETPOST('CONVOMAIL_ALLOWED_HOSTS', 'restricthtml'))
 		&& convomail_setup_save_pagesize($db, GETPOSTINT('CONVOMAIL_PAGE_SIZE'))
-		&& convomail_setup_save_pollinterval($db, GETPOSTINT('CONVOMAIL_POLL_INTERVAL'));
+		&& convomail_setup_save_pollinterval($db, GETPOSTINT('CONVOMAIL_POLL_INTERVAL'))
+		&& convomail_setup_save_namescript($db, GETPOST('CONVOMAIL_NAME_SCRIPT', 'aZ09'));
 } elseif ($action === 'update_context') {
 	$saved = convomail_setup_save_context($db, GETPOST('CONVOMAIL_CONTEXT_SECTIONS', 'array:aZ09'), GETPOSTINT('CONVOMAIL_CONTEXT_OPEN_LIMIT'));
 } elseif ($action === 'update_tracking') {
@@ -296,7 +313,11 @@ if ($tab === 'settings') {
 	print convomail_setup_row($langs->trans('ConvomailPollInterval'), $langs->trans('ConvomailPollIntervalDesc'), $form->selectarray('CONVOMAIL_POLL_INTERVAL', $intervals, convomail_poll_interval(), 0, 0, 0, '', 0, 0, 0, '', 'minwidth150'));
 	print convomail_setup_row($langs->trans('ConvomailUnreadIndicator'), $langs->trans('ConvomailUnreadIndicatorDesc'), ajax_constantonoff('CONVOMAIL_UNREAD_INDICATOR'));
 	print convomail_setup_row($langs->trans('ConvomailAutofileReplies'), $langs->trans('ConvomailAutofileRepliesDesc'), ajax_constantonoff('CONVOMAIL_AUTOFILE_REPLIES'));
-	print convomail_setup_row($langs->trans('ConvomailGreekNames'), $langs->trans('ConvomailGreekNamesDesc'), ajax_constantonoff('CONVOMAIL_GREEK_NAMES'));
+	$scripts = array('' => $langs->trans('ConvomailNameScriptNone'));
+	foreach (ConvomailPersonName::SCRIPTS as $code => $label) {
+		$scripts[$code] = $langs->trans('ConvomailNameScript_'.$code);
+	}
+	print convomail_setup_row($langs->trans('ConvomailNameScript'), $langs->trans('ConvomailNameScriptDesc'), $form->selectarray('CONVOMAIL_NAME_SCRIPT', $scripts, getDolGlobalString('CONVOMAIL_NAME_SCRIPT'), 0, 0, 0, '', 0, 0, 0, '', 'minwidth200'));
 	print '</table></div><br>';
 
 	// Writing emails

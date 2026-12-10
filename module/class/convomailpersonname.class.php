@@ -23,8 +23,9 @@
  *
  * Mail apps often send a Latin name ("Nikos Papadopoulos") for someone whose name is written in another script.
  * In order: a vCard attached to the email (its EMAIL must be the person's, or it has none), a line of the
- * signature written in another script that reads as the same name, the From header. With CONVOMAIL_GREEK_NAMES,
- * a name still in Latin letters becomes Greek capitals (no accents, as on official records).
+ * signature written in another script that reads as the same name, the From header. With CONVOMAIL_NAME_SCRIPT,
+ * a name still in Latin letters is written in that language's script (only where that is reliable: SCRIPTS).
+ * The company: the vCard's organisation, else a signature line with a legal form (… ΑΕ, … Ltd, ООО …).
  */
 
 /**
@@ -39,6 +40,20 @@ class ConvomailPersonName
 	const SIGNATURE_LINES = 30;
 
 	/**
+	 * Languages a Latin name can be written in reliably (CONVOMAIL_NAME_SCRIPT): Greek as capitals, which carry no
+	 * accents to guess; Serbian, whose Latin and Cyrillic alphabets match letter for letter. Russian, Ukrainian,
+	 * Georgian, Armenian, Arabic or Hebrew from Latin letters depend on how each person spells their name.
+	 */
+	const SCRIPTS = array('el' => 'Greek', 'sr' => 'Serbian');
+
+	/** Legal forms that mark a signature line as the company's name (word, any case, dots ignored) */
+	const LEGAL_FORMS = array(
+		'αε', 'οε', 'εε', 'επε', 'ικε', 'αβεε', 'αεβε', 'ατεβε', 'μονοπρόσωπη', 'ltd', 'limited', 'llc', 'llp', 'plc', 'inc', 'corp', 'gmbh',
+		'ag', 'kg', 'ug', 'sa', 'sas', 'sarl', 'sasu', 'eurl', 'srl', 'spa', 'sl', 'slu', 'bv', 'nv', 'oy', 'ab', 'asa', 'aps', 'sro',
+		'doo', 'dd', 'kft', 'zrt', 'spzoo', 'ооо', 'оао', 'зао', 'пао', 'ао', 'ип', 'еоод', 'оод', 'ад', 'ет', 'доо', 'тов', 'пп', 'ltda', 'pty',
+	);
+
+	/**
 	 * Name of the person, best source first
 	 *
 	 * @param  ConvomailMailboxClient          $client  Connected client
@@ -47,7 +62,7 @@ class ConvomailPersonName
 	 * @param  array<string,mixed>             $message fetchMessage() result
 	 * @param  array{name:string,email:string} $person  The person (ConvomailView::correspondent())
 	 * @param  string                          $text    The email's own text, without quotes (ConvomailRenderer::ownText())
-	 * @return array{firstname:string,lastname:string,company:string,source:string} source: vcard, signature, header or transliterated
+	 * @return array{firstname:string,lastname:string,company:string,source:string} source: vcard, signature, header or transliterated; company: '' when the email names none
 	 */
 	public static function find($client, $folder, $uid, array $message, array $person, $text)
 	{
@@ -77,10 +92,14 @@ class ConvomailPersonName
 			$split = ConvomailMatcher::splitName($person['name'], $person['email']);
 			$found = array('firstname' => $split['firstname'], 'lastname' => $split['lastname'], 'company' => '', 'source' => 'header');
 		}
-		if (getDolGlobalInt('CONVOMAIL_GREEK_NAMES') && self::isLatin($found['firstname'].' '.$found['lastname'])) {
-			$found['firstname'] = self::toGreekCapitals($found['firstname']);
-			$found['lastname'] = self::toGreekCapitals($found['lastname']);
-			$found['source'] = $found['source'] === 'header' ? 'transliterated' : $found['source'];
+		if ($found['company'] === '') {
+			$found['company'] = self::companyFromSignature($text);
+		}
+		$script = getDolGlobalString('CONVOMAIL_NAME_SCRIPT');
+		if (isset(self::SCRIPTS[$script]) && $found['source'] === 'header' && self::isLatin($found['firstname'].' '.$found['lastname'])) {
+			$found['firstname'] = self::toScript($found['firstname'], $script);
+			$found['lastname'] = self::toScript($found['lastname'], $script);
+			$found['source'] = 'transliterated';
 		}
 		return $found;
 	}
@@ -245,7 +264,11 @@ class ConvomailPersonName
 				continue;
 			}
 			$keys = array_map(array('ConvomailPersonName', 'key'), $words);
-			if (self::sameName($keys, $refs, $localkey)) {
+			// Arabic, Persian and Hebrew are written mostly without vowels: compare consonants
+			$abjad = (bool) preg_match('/[\p{Arabic}\p{Hebrew}]/u', $line);
+			$cmp = $abjad ? array_map(array('ConvomailPersonName', 'consonants'), $keys) : $keys;
+			$cmprefs = $abjad ? array_map(array('ConvomailPersonName', 'consonants'), $refs) : $refs;
+			if (self::sameName($cmp, $cmprefs, $abjad ? self::consonants($localkey) : $localkey, $abjad)) {
 				return self::splitWords($words, $keys, $local, $refs, $nref);
 			}
 		}
@@ -258,14 +281,16 @@ class ConvomailPersonName
 	 * @param  string[] $keys     Keys of the line's words
 	 * @param  string[] $refs     Keys of the From name and of the address's words
 	 * @param  string   $localkey Key of the whole local part
+	 * @param  bool     $short    Short keys may differ by one letter too (consonants of Arabic or Hebrew); else only
+	 *                            from 4 letters
 	 * @return bool
 	 */
-	private static function sameName(array $keys, array $refs, $localkey)
+	private static function sameName(array $keys, array $refs, $localkey, $short = false)
 	{
 		$matched = 0;
 		foreach ($keys as $k) {
 			foreach ($refs as $r) {
-				if (self::similar($k, $r)) {
+				if (self::similar($k, $r, $short)) {
 					$matched++;
 					break;
 				}
@@ -346,11 +371,12 @@ class ConvomailPersonName
 	/**
 	 * Close enough to be the same name written differently
 	 *
-	 * @param  string $a Key
-	 * @param  string $b Key
+	 * @param  string $a     Key
+	 * @param  string $b     Key
+	 * @param  bool   $short One letter of difference from 3 letters, not 4
 	 * @return bool
 	 */
-	private static function similar($a, $b)
+	private static function similar($a, $b, $short = false)
 	{
 		if ($a === '' || $b === '') {
 			return false;
@@ -359,7 +385,51 @@ class ConvomailPersonName
 			return true;
 		}
 		$len = max(strlen($a), strlen($b));
-		return $len >= 4 && levenshtein($a, $b) <= ($len >= 8 ? 2 : 1);
+		return $len >= ($short ? 3 : 4) && levenshtein($a, $b) <= ($len >= 8 ? 2 : 1);
+	}
+
+	/**
+	 * Consonants of a key, for scripts written without most vowels (محمد reads "mhmd", Mohammed "mhmd")
+	 *
+	 * @param  string $key Key
+	 * @return string
+	 */
+	private static function consonants($key)
+	{
+		// v/w/y and h stand for vowels or are dropped by the transliteration (ו, ה, ي, ة); k and q for ק, כ, ك, ق
+		$s = strtr((string) $key, array('k' => 'h', 'q' => 'h', 'z' => 'd'));
+		$s = (string) preg_replace('/[aeiouvwyh]/', '', $s);
+		return (string) preg_replace('/(.)\1+/', '$1', $s);
+	}
+
+	/**
+	 * The company's name from a line of the signature with a legal form ("ΑΛΦΑ ΤΕΧΝΙΚΗ ΑΕ", "Beta Trading Ltd",
+	 * "ООО Ромашка"). A line with an address, a link or a phone number is not taken.
+	 *
+	 * @param  string $text The email's own text
+	 * @return string       '' when none
+	 */
+	public static function companyFromSignature($text)
+	{
+		$lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) $text)), 'strlen'));
+		$lines = array_reverse(array_slice($lines, -self::SIGNATURE_LINES));
+		foreach ($lines as $line) {
+			$line = trim((string) preg_split('/\s+[|\-–—•·]\s+|\t/u', $line)[0]);
+			if (dol_strlen($line) < 3 || dol_strlen($line) > 80 || preg_match('/@|https?:|www\.|\d{4,}|:\s/iu', $line)) {
+				continue;
+			}
+			// The legal form opens or closes the name: "ООО Ромашка", "Beta Trading Ltd", "ΑΛΦΑ ΑΕ"
+			$words = preg_split('/[\s,]+/u', $line);
+			if (count($words) < 2) {
+				continue;
+			}
+			foreach (array($words[0], $words[count($words) - 1]) as $word) {
+				if (in_array(dol_strtolower(str_replace(array('.', '"', '«', '»', '(', ')'), '', $word)), self::LEGAL_FORMS, true)) {
+					return $line;
+				}
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -390,7 +460,7 @@ class ConvomailPersonName
 	}
 
 	/**
-	 * Only Latin letters (and spaces, hyphens, apostrophes): a name a Greek one can be made from
+	 * Only Latin letters, with their accents (Miloš), and spaces, hyphens, apostrophes
 	 *
 	 * @param  string $s Name
 	 * @return bool
@@ -398,7 +468,44 @@ class ConvomailPersonName
 	public static function isLatin($s)
 	{
 		$s = trim((string) $s);
-		return $s !== '' && (bool) preg_match('/^[A-Za-z][A-Za-z\'’ \-]*$/', $s);
+		return $s !== '' && (bool) preg_match('/^\p{Latin}[\p{Latin}\p{M}\'’ \-]*$/u', $s);
+	}
+
+	/**
+	 * A Latin name in the script of one of SCRIPTS
+	 *
+	 * @param  string $s      Name
+	 * @param  string $script Key of SCRIPTS
+	 * @return string
+	 */
+	public static function toScript($s, $script)
+	{
+		return $script === 'sr' ? self::toSerbianCyrillic($s) : self::toGreekCapitals($s);
+	}
+
+	/**
+	 * Serbian Latin to Cyrillic, letter for letter (Miloš Jovanović → Милош Јовановић; dj for đ, as typed without
+	 * the accent). A name typed without its accents (Jovanovic) loses them: ć comes out as ц.
+	 *
+	 * @param  string $s Name
+	 * @return string
+	 */
+	public static function toSerbianCyrillic($s)
+	{
+		$map = array(
+			'Dž' => 'Џ', 'DŽ' => 'Џ', 'dž' => 'џ', 'Lj' => 'Љ', 'LJ' => 'Љ', 'lj' => 'љ', 'Nj' => 'Њ', 'NJ' => 'Њ', 'nj' => 'њ', 'Dj' => 'Ђ', 'DJ' => 'Ђ', 'dj' => 'ђ',
+			'A' => 'А', 'B' => 'Б', 'C' => 'Ц', 'Č' => 'Ч', 'Ć' => 'Ћ', 'D' => 'Д', 'Đ' => 'Ђ', 'E' => 'Е', 'F' => 'Ф', 'G' => 'Г', 'H' => 'Х', 'I' => 'И',
+			'J' => 'Ј', 'K' => 'К', 'L' => 'Л', 'M' => 'М', 'N' => 'Н', 'O' => 'О', 'P' => 'П', 'R' => 'Р', 'S' => 'С', 'Š' => 'Ш', 'T' => 'Т', 'U' => 'У',
+			'V' => 'В', 'Z' => 'З', 'Ž' => 'Ж',
+			'a' => 'а', 'b' => 'б', 'c' => 'ц', 'č' => 'ч', 'ć' => 'ћ', 'd' => 'д', 'đ' => 'ђ', 'e' => 'е', 'f' => 'ф', 'g' => 'г', 'h' => 'х', 'i' => 'и',
+			'j' => 'ј', 'k' => 'к', 'l' => 'л', 'm' => 'м', 'n' => 'н', 'o' => 'о', 'p' => 'п', 'r' => 'р', 's' => 'с', 'š' => 'ш', 't' => 'т', 'u' => 'у',
+			'v' => 'в', 'z' => 'з', 'ž' => 'ж',
+		);
+		// Letters Serbian does not have (q, w, x, y, accented vowels): not a Serbian name, left as it is
+		if (!self::isLatin($s) || preg_match('/[^A-Za-zČčĆćĐđŠšŽž\'’ \-]|[QWXYqwxy]/u', (string) $s)) {
+			return (string) $s;
+		}
+		return strtr((string) $s, $map);
 	}
 
 	/**
@@ -413,7 +520,12 @@ class ConvomailPersonName
 		if (!self::isLatin($s)) {
 			return (string) $s;
 		}
-		$s = strtolower(str_replace(array('\'', '’'), '', trim((string) $s)));
+		$s = str_replace(array('\'', '’'), '', trim((string) $s));
+		if (class_exists('Transliterator')) {
+			$fold = Transliterator::create('Latin-ASCII');
+			$s = $fold ? (string) $fold->transliterate($s) : $s;
+		}
+		$s = strtolower($s);
 		$pairs = array(
 			'th' => 'Θ', 'ch' => 'Χ', 'kh' => 'Χ', 'ph' => 'Φ', 'ps' => 'Ψ', 'ks' => 'Ξ', 'ou' => 'ΟΥ', 'mp' => 'ΜΠ', 'mb' => 'ΜΠ', 'nt' => 'ΝΤ',
 			'gk' => 'ΓΚ', 'gg' => 'ΓΓ', 'ts' => 'ΤΣ', 'tz' => 'ΤΖ', 'au' => 'ΑΥ', 'eu' => 'ΕΥ',

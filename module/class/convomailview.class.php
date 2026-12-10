@@ -146,10 +146,10 @@ class ConvomailView
 			$split = ConvomailMatcher::splitName($person['name'], $person['email']);
 			$name = array('firstname' => $split['firstname'], 'lastname' => $split['lastname'], 'company' => '', 'source' => 'header');
 		}
-		if (ConvomailMatcher::isFreeMailDomain($domain)) {
-			$params['name'] = trim($name['firstname'].' '.$name['lastname']);
-		} else {
-			// The company named on the sender's vCard, else one guessed from the domain
+		// The company the email names (vCard, signature), else one guessed from a company domain. A Gmail sender's
+		// own name is rarely the company's: left empty to be typed
+		$params['name'] = $name['company'];
+		if (!ConvomailMatcher::isFreeMailDomain($domain)) {
 			$params['name'] = $name['company'] !== '' ? $name['company'] : ConvomailMatcher::nameFromDomain($domain);
 			$params['url'] = 'https://'.preg_replace('/^(mail|smtp|email|mx)\./', '', $domain);
 		}
@@ -1028,7 +1028,14 @@ class ConvomailView
 			$cancompany = $user->hasRight('societe', 'creer');
 			// The real name when the email gives it: its vCard, its signature in another script (Greek…)
 			$n = ConvomailPersonName::find($client, $folder, $uid, $message, $person, $renderer->ownText());
-			$nametitle = $n['source'] !== 'header' ? ' title="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailNameFrom_'.$n['source'], trim($n['firstname'].' '.$n['lastname']))).'"' : '';
+			$nametitle = '';
+			if ($n['source'] !== 'header') {
+				$fullname = trim($n['firstname'].' '.$n['lastname']);
+				$text = $n['source'] === 'transliterated'
+					? $langs->transnoentitiesnoconv('ConvomailNameFrom_transliterated', $langs->transnoentitiesnoconv('ConvomailNameScript_'.getDolGlobalString('CONVOMAIL_NAME_SCRIPT')), $fullname)
+					: $langs->transnoentitiesnoconv('ConvomailNameFrom_'.$n['source'], $fullname);
+				$nametitle = ' title="'.dol_escape_htmltag($text).'"';
+			}
 			if ($user->hasRight('societe', 'contact', 'creer')) {
 				$params = array('action' => 'create', 'lastname' => $n['lastname'], 'firstname' => $n['firstname'], 'email' => $person['email'], 'backtopage' => $pageurl);
 				if ($known) {
