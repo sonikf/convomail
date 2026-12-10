@@ -659,7 +659,7 @@ class ConvomailView
 	public static function listHead($label, $count, $searching, $refreshurl, $backtopage, $cansort = true)
 	{
 		/** @var Translate $langs */
-		global $langs;
+		global $langs, $user;
 
 		$density = convomail_density();
 		$focus = convomail_focus_mode();
@@ -699,11 +699,15 @@ class ConvomailView
 		}
 		// A hidden 0 before each box: an unticked box posts nothing, and the last value of a name wins
 		$h .= '<div class="cm-display-title">'.$langs->trans('ConvomailDisplayShow').'</div>';
-		foreach (array('pictures' => convomail_show_pictures(), 'contactmark' => convomail_show_contact_mark()) as $name => $shown) {
+		$shows = array('pictures' => convomail_show_pictures(), 'contactmark' => convomail_show_contact_mark());
+		if (convomail_context_available() && empty($user->socid)) {
+			$shows['context'] = convomail_context_panel();
+		}
+		foreach ($shows as $name => $shown) {
 			$h .= '<input type="hidden" name="'.$name.'" value="0">';
 			$h .= '<label title="'.dol_escape_htmltag($langs->trans('ConvomailDisplayShow_'.$name.'Help')).'"><input type="checkbox" class="cm-display-show" name="'.$name.'" value="1"'.($shown ? ' checked' : '').'> '.$langs->trans('ConvomailDisplayShow_'.$name).'</label>';
 		}
-		$h .= '<noscript><button type="submit" class="button small">'.$langs->trans('Save').'</button></noscript>';
+		$h .= '<noscript><button type="submit" class="button smallpaddingimp">'.$langs->trans('Save').'</button></noscript>';
 		$h .= '</div></details>';
 		$h .= '<button type="submit" name="focus" value="'.($focus ? '0' : '1').'" class="cm-btn cm-iconbtn cm-focus-toggle'.($focus ? ' active' : '').'" title="'.dol_escape_htmltag($langs->trans($focus ? 'ConvomailFocusOff' : 'ConvomailFocusOn')).'"><span class="fas '.($focus ? 'fa-compress-alt' : 'fa-expand-alt').'"></span></button>';
 		$h .= '</form>';
@@ -935,8 +939,13 @@ class ConvomailView
 			}
 			$h .= '</select>';
 		}
+		// Context panel: the records around the email, in a column right of the message (ajax/context.php)
+		$withcontext = convomail_context_available() && empty($user->socid) && !$notamail;
+		if ($withcontext) {
+			$h .= '<button type="button" class="cm-btn cm-right cm-context-toggle" data-cm-context-toggle="1" title="'.dol_escape_htmltag($langs->trans('ConvomailContextToggle')).'" aria-label="'.dol_escape_htmltag($langs->trans('ConvomailContextToggle')).'">'.img_picto('', 'fa-columns').'</button>';
+		}
 		if ($context === 'pane') {
-			$h .= '<a class="cm-btn cm-right" href="'.dol_escape_htmltag($pageurl).'" title="'.dol_escape_htmltag($langs->trans('ConvomailOpenFullPage')).'">'.img_picto('', 'fa-external-link-alt').'</a>';
+			$h .= '<a class="cm-btn'.($withcontext ? '' : ' cm-right').'" href="'.dol_escape_htmltag($pageurl).'" title="'.dol_escape_htmltag($langs->trans('ConvomailOpenFullPage')).'">'.img_picto('', 'fa-external-link-alt').'</a>';
 		}
 		$h .= '</div>';
 
@@ -1062,6 +1071,31 @@ class ConvomailView
 		}
 		$h .= '</div>';
 
+		if ($withcontext) {
+			$h = '<div class="cm-split">'.$h.self::contextSlot($base).'</div>';
+		}
+
+		return $h;
+	}
+
+	/**
+	 * Column of the context panel beside a message: its title and close button, the content loaded afterwards by
+	 * js/convomail.js from ajax/context.php. Closed (hidden) when the user turned it off.
+	 *
+	 * @param  string $base Query string of the message (?accountid=…&folder=…&uid=…)
+	 * @return string HTML
+	 */
+	public static function contextSlot($base)
+	{
+		global $langs;
+
+		$open = convomail_context_panel();
+		$h = '<div class="cm-resize cm-resize-col cm-resize-ctx'.($open ? '' : ' cm-context-closed').'" data-col="ctx" role="separator" aria-orientation="vertical" tabindex="0" title="'.dol_escape_htmltag($langs->trans('ConvomailResizeHelp')).'"></div>';
+		$h .= '<aside class="cm-context'.($open ? '' : ' cm-context-closed').'" data-url="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/context.php', 1).$base).'" data-token="'.newToken().'" data-error="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailContextError')).'" aria-label="'.dol_escape_htmltag($langs->trans('ConvomailContext')).'">';
+		$h .= '<div class="cm-context-head"><span class="cm-context-title">'.img_picto('', 'fa-columns', 'class="pictofixedwidth opacitymedium"').$langs->trans('ConvomailContext').'</span>';
+		$h .= '<button type="button" class="cm-btn cm-iconbtn" data-cm-context-close="1" title="'.dol_escape_htmltag($langs->trans('ConvomailContextClose')).'" aria-label="'.dol_escape_htmltag($langs->trans('ConvomailContextClose')).'">'.img_picto('', 'fa-times').'</button></div>';
+		$h .= '<div class="cm-context-body"><div class="cm-ctx-empty opacitymedium">'.$langs->trans('ConvomailContextLoading').'</div></div>';
+		$h .= '</aside>';
 		return $h;
 	}
 

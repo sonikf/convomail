@@ -32,7 +32,10 @@
 .cm-count { font-size: .85em; font-weight: 600; min-width: 1.6em; text-align: right; }
 .cm-refresh { color: var(--cm-muted) !important; font-size: .9em; padding: 4px 8px; text-decoration: none; }
 
-/* Toolbars */
+/* A POST action in div.tabsAction: core's theme sizes a/span.butAction only, inputs keep line-height normal */
+div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
+
+/* Toolbars: .cm-btn / .cm-iconbtn are for the webmail only, where core has no equivalent; elsewhere core's buttons */
 .cm-toolbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 1px solid var(--cm-border); background: var(--colorbacktitle1, transparent); }
 .cm-btn { display: inline-flex; align-items: center; gap: 2px; padding: 4px 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; font: inherit; text-decoration: none; white-space: nowrap; }
 .cm-btn:hover { background: var(--cm-hover); border-color: var(--cm-border); }
@@ -117,11 +120,11 @@
 .cm-resizing.cm-resizing-row, .cm-resizing.cm-resizing-row * { cursor: row-resize !important; }
 
 /* Reading pane: the message scrolls on its own, the conversation stays below it (height dragged with the row handle) */
-.cm-pane > .cm-view { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
-.cm-pane > .cm-view > .cm-view-main { flex: 1 1 auto; min-height: 60px; overflow-y: auto; }
-.cm-pane > .cm-view.cm-has-conv > .cm-resize-row { display: block; }
-.cm-pane > .cm-view > .cm-conv-slot { flex: 0 0 auto; min-height: 0; overflow-y: auto; }
-.cm-pane > .cm-view.cm-has-conv > .cm-conv-slot { flex-basis: var(--cm-conv-h, 40%); min-height: 60px; }
+.cm-pane > .cm-view, .cm-pane > .cm-split > .cm-view { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.cm-pane > .cm-view > .cm-view-main, .cm-pane > .cm-split > .cm-view > .cm-view-main { flex: 1 1 auto; min-height: 60px; overflow-y: auto; }
+.cm-pane > .cm-view.cm-has-conv > .cm-resize-row, .cm-pane > .cm-split > .cm-view.cm-has-conv > .cm-resize-row { display: block; }
+.cm-pane > .cm-view > .cm-conv-slot, .cm-pane > .cm-split > .cm-view > .cm-conv-slot { flex: 0 0 auto; min-height: 0; overflow-y: auto; }
+.cm-pane > .cm-view.cm-has-conv > .cm-conv-slot, .cm-pane > .cm-split > .cm-view.cm-has-conv > .cm-conv-slot { flex-basis: var(--cm-conv-h, 40%); min-height: 60px; }
 .cm-pane .cm-conv-slot .cm-conv { border-top: 0; margin-top: 0; padding-top: 0; }
 .cm-pane .cm-conv-slot .cm-conv-title { position: sticky; top: 0; z-index: 1; padding: 8px 0 6px; margin-bottom: 4px; background: var(--colorbackbody, #fff); }
 .cm-pane.loading { opacity: .55; }
@@ -163,6 +166,46 @@
 .cm-empty { padding: 30px 16px; text-align: center; color: var(--cm-muted); }
 .cm-pane-empty { margin-top: 15vh; }
 .cm-bigicon { font-size: 3em; opacity: .25; }
+
+/* Context panel: a column right of the message, with its own handle (ConvomailView::contextSlot(), ajax/context.php) */
+.cm-split { display: flex; min-width: 0; }
+.cm-pane > .cm-split { height: 100%; }
+.cm-split > .cm-view { flex: 1 1 auto; min-width: 0; }
+.cm-split > .cm-resize-ctx { flex: 0 0 5px; }
+.cm-context { flex: 0 0 var(--cm-ctx-w, 300px); width: var(--cm-ctx-w, 300px); min-width: 0; overflow-y: auto; background: var(--colorbackbody, #fff); font-size: .92em; }
+.cm-pane > .cm-split > .cm-context { height: 100%; }
+.cm-split > .cm-context-closed { display: none; }
+.cm-context-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; background: var(--colorbackbody, #fff); border-bottom: 1px solid var(--cm-border, #d8d8d8); font-weight: 600; }
+.cm-context-body { padding: 2px 12px 12px; }
+.cm-context.loading .cm-context-body { opacity: .55; }
+.cm-ctx-section { margin-top: 12px; }
+.cm-ctx-title { font-size: .9em; font-weight: 600; color: var(--cm-muted, #777); margin: 0 0 6px; }
+.cm-ctx-card { border: 1px solid var(--cm-border, #d8d8d8); border-radius: 6px; padding: 7px 9px; margin-bottom: 6px; }
+.cm-ctx-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.cm-ctx-ref { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cm-ctx-lines { margin-top: 3px; }
+.cm-ctx-line { display: flex; justify-content: space-between; gap: 8px; line-height: 1.6; }
+.cm-ctx-k { color: var(--cm-muted, #777); }
+.cm-ctx-v { text-align: right; overflow-wrap: anywhere; }
+.cm-ctx-late { font-weight: 600; }
+.cm-ctx-text { margin: 2px 0; overflow-wrap: anywhere; }
+.cm-ctx-reasons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.cm-ctx-reason { font-size: .86em; line-height: 1.7; padding: 0 7px; border-radius: 10px; background: var(--cm-selected, #e8eefc); color: var(--cm-accent, #263c5c); }
+.cm-ctx-counts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; }
+.cm-ctx-count { white-space: nowrap; }
+.cm-ctx-others { margin: 4px 0 0; overflow-wrap: anywhere; }
+.cm-ctx-empty { padding: 20px 4px; text-align: center; }
+.cm-page .cm-split { align-items: flex-start; }
+.cm-page .cm-resize-ctx { display: none; }
+.cm-page .cm-context { position: sticky; top: 8px; max-height: calc(100vh - 16px); margin-left: 12px; border: 1px solid var(--colortopbordertitle1, #d8d8d8); border-radius: 6px; }
+.cm-page:has(.cm-context:not(.cm-context-closed)) { max-width: 1420px; }
+/* Narrow screens: the panel lies over the message, opened by its button for that message only (js/convomail.js) */
+@media (max-width: 1199px) {
+	.cm-split > .cm-resize-ctx { display: none; }
+	.cm-split > .cm-context { display: none; }
+	.cm-split > .cm-context.cm-context-forced { display: block; position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; width: min(340px, 92%); box-shadow: -4px 0 16px rgba(0, 0, 0, .18); }
+	.cm-page .cm-split > .cm-context.cm-context-forced { position: fixed; max-height: none; margin: 0; border-radius: 0; z-index: 1000; }
+}
 
 /* Full-page message view */
 .cm-page { max-width: 1100px; }
