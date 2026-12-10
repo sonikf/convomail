@@ -1174,17 +1174,7 @@ print '</table>';
 // grouped actions, opened and placed by core's own handler on .butAction.dropdown-toggle (lib_head.js.php). The
 // items post in the background when the script runs (js/convomail-compose.js), so the form and its files stay.
 // Send comes first: Enter in a field sends.
-// Undo send, and the checks before sending (an attachment mentioned but missing, many visible recipients): set up in
-// Convomail setup, run by js/convomail-compose.js; the texts are plain (the script shows them as text)
-$undoseconds = convomail_undo_seconds();
-$checktexts = array();
-foreach (array('UndoSending', 'Undo', 'SendNow', 'Undone', 'CheckAttachment', 'CheckRecipients', 'SendAnyway', 'GoBack', 'NotSentYet') as $k) {
-	$checktexts[$k] = $langs->transnoentitiesnoconv('Convomail'.$k, '%s');	// the script puts the number in
-}
-print '<div class="center cm-compose-buttons" data-saving="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailSaving')).'"';
-print ' data-undo="'.((int) $undoseconds).'" data-checkattach="'.(getDolGlobalString('CONVOMAIL_CHECK_ATTACHMENT', '1') !== '0' ? 1 : 0).'"';
-print ' data-visiblemax="'.convomail_visible_recipients_max().'" data-intro="'.dol_escape_htmltag($intro).'"';
-print ' data-texts="'.dol_escape_htmltag(json_encode($checktexts)).'">';
+print '<div class="center cm-compose-buttons" data-saving="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailSaving')).'">';
 print $form->buttonsSaveCancel('Send', '', array(), true);
 print '<div class="dropdown inline-block dropdown-holder">';
 print '<a class="dropdown-toggle butAction" data-toggle="dropdown" title="'.dol_escape_htmltag($langs->trans('ConvomailSendMore')).'">'.$langs->trans('ConvomailSaveMenu').'</a>';
@@ -1198,6 +1188,14 @@ print '</div>';
 print '</div>';
 print $form->buttonsSaveCancel('', 'Cancel', array(), true);
 print '<div id="cm-save-status" class="cm-save-status" role="status" aria-live="polite"></div>';
+// Undo send, and the checks before sending (an attachment mentioned but missing, many visible recipients): set up in
+// Convomail setup, run by js/convomail-compose.js; the texts are plain (the script shows them as text)
+$checktexts = array();
+foreach (array('UndoSending', 'Undo', 'SendNow', 'Undone', 'CheckAttachment', 'CheckRecipients', 'SendAnyway', 'GoBack', 'NotSentYet') as $k) {
+	$checktexts[$k] = $langs->transnoentitiesnoconv('Convomail'.$k, '%s');	// the script puts the number in
+}
+print '<div id="cm-sendchecks" hidden data-undo="'.convomail_undo_seconds().'" data-checkattach="'.(getDolGlobalString('CONVOMAIL_CHECK_ATTACHMENT', '1') !== '0' ? 1 : 0).'"';
+print ' data-visiblemax="'.convomail_visible_recipients_max().'" data-intro="'.dol_escape_htmltag($intro).'" data-texts="'.dol_escape_htmltag(json_encode($checktexts)).'"></div>';
 // Send later: a date and time in the user's time zone (tomorrow 08:00 to start with); the email waits in Drafts
 $openlater = ($action === 'retry' && GETPOST('sendlater', 'alpha') !== '');	// back with an error: still open
 print '<div id="cm-sendlater" class="cm-sendlater"'.($openlater ? '' : ' hidden').'>';

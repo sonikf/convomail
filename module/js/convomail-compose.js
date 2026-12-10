@@ -932,13 +932,14 @@
 	// Send later, the checks before sending, and Undo send (compose.php sets them up on .cm-compose-buttons)
 	document.addEventListener('DOMContentLoaded', function () {
 		var box = document.querySelector('.cm-compose-buttons');
+		var conf = document.getElementById('cm-sendchecks');
 		var form = box && box.closest('form');
-		if (!form) {
+		if (!form || !conf) {
 			return;
 		}
 		var texts = {};
 		try {
-			texts = JSON.parse(box.getAttribute('data-texts') || '{}');
+			texts = JSON.parse(conf.getAttribute('data-texts') || '{}');
 		} catch (e) { texts = {}; }
 		var status = document.getElementById('cm-save-status');
 		var sendBtn = form.querySelector('.cm-compose-buttons input[name="save"]');
@@ -995,7 +996,7 @@
 		};
 		var mentionsAttachment = function () {
 			// Only what the user wrote: not the signature or the quoted email
-			var typed = splitBody(editorData(), normalized(box.getAttribute('data-intro') || '')).typed.textContent.toLowerCase();
+			var typed = splitBody(editorData(), normalized(conf.getAttribute('data-intro') || '')).typed.textContent.toLowerCase();
 			return attachWords.some(function (w) { return typed.indexOf(w) !== -1; });
 		};
 		var visibleCount = function () {
@@ -1012,10 +1013,10 @@
 		};
 		var checks = function (done) {
 			var list = [];
-			if (box.getAttribute('data-checkattach') === '1' && !hasAttachment() && mentionsAttachment()) {
+			if (conf.getAttribute('data-checkattach') === '1' && !hasAttachment() && mentionsAttachment()) {
 				list.push(texts.CheckAttachment);
 			}
-			var max = parseInt(box.getAttribute('data-visiblemax'), 10) || 0;
+			var max = parseInt(conf.getAttribute('data-visiblemax'), 10) || 0;
 			var count = visibleCount();
 			if (max > 0 && count > max) {
 				list.push(String(texts.CheckRecipients || '').replace('%s', count));
@@ -1037,7 +1038,7 @@
 		};
 
 		// Undo send: the email waits a few seconds in the page, with Undo and Send now, before it is posted
-		var undo = parseInt(box.getAttribute('data-undo'), 10) || 0;
+		var undo = parseInt(conf.getAttribute('data-undo'), 10) || 0;
 		var passed = false;
 		var waiting = null;
 		var buttons = function (off) {
