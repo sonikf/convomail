@@ -754,3 +754,8 @@ ConvomailUnsubscribePageHelp = Ανοίγει τη σελίδα διαγραφή
 ConvomailUnsubscribed = Το %s δέχτηκε το αίτημα διαγραφής. Ίσως έρθουν ακόμα email για λίγες ημέρες.
 ConvomailUnsubscribeFailed = Το %s δεν δέχτηκε το αίτημα διαγραφής. Χρησιμοποιήστε τον σύνδεσμο μέσα στο email.
 ConvomailUnsubscribeNone = Αυτό το email δεν προσφέρει διαγραφή με ένα κλικ.
+
+# Context panel: attach a file from the email to a card's record (ConvomailContext, js/convomail.js)
+ConvomailContextAttachTo = Επισύναψη αρχείου από αυτό το email στο %s
+ConvomailContextAttachFiles = Επισύναψη από αυτό το email
+ConvomailContextAttachButton = Επισύναψη
