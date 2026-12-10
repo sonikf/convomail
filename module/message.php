@@ -191,7 +191,9 @@ if ($action == 'thirdpartycreated') {
 		$existing = isValidEmail($addr) ? $matcher->mapEmails(array($addr)) : array();
 		$hascontact = !empty($existing[strtolower($addr)]['contactid']);
 		$logged = ($message !== false) && !empty($matcher->loggedEvents(array(ConvomailView::msgid($account, $folder, $uid, $message))));
-		$name = ConvomailMatcher::splitName(GETPOST('addrname', 'alphanohtml'), $addr);
+		// The name the Create third party button found (vCard, signature, Greek capitals), else the header's
+		$name = GETPOSTISSET('addrlast') ? array('firstname' => GETPOST('addrfirst', 'alphanohtml'), 'lastname' => GETPOST('addrlast', 'alphanohtml'))
+			: ConvomailMatcher::splitName(GETPOST('addrname', 'alphanohtml'), $addr);
 
 		print load_fiche_titre($langs->trans('ConvomailThirdPartyCreated', $soc->getNomUrl(1)), '', 'company');
 		print '<form method="POST" action="'.dol_escape_htmltag($selfurl).'">';

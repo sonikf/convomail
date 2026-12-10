@@ -296,6 +296,7 @@ if ($tab === 'settings') {
 	print convomail_setup_row($langs->trans('ConvomailPollInterval'), $langs->trans('ConvomailPollIntervalDesc'), $form->selectarray('CONVOMAIL_POLL_INTERVAL', $intervals, convomail_poll_interval(), 0, 0, 0, '', 0, 0, 0, '', 'minwidth150'));
 	print convomail_setup_row($langs->trans('ConvomailUnreadIndicator'), $langs->trans('ConvomailUnreadIndicatorDesc'), ajax_constantonoff('CONVOMAIL_UNREAD_INDICATOR'));
 	print convomail_setup_row($langs->trans('ConvomailAutofileReplies'), $langs->trans('ConvomailAutofileRepliesDesc'), ajax_constantonoff('CONVOMAIL_AUTOFILE_REPLIES'));
+	print convomail_setup_row($langs->trans('ConvomailGreekNames'), $langs->trans('ConvomailGreekNamesDesc'), ajax_constantonoff('CONVOMAIL_GREEK_NAMES'));
 	print '</table></div><br>';
 
 	// Writing emails

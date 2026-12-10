@@ -1,5 +1,6 @@
 <?php
 /* Copyright (C) 2026 DPG Supply
+ * Copyright (C) 2026 Nick Fragoulis
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -219,6 +220,41 @@ class ConvomailRenderer
 			$this->bodyContent = $part ? $this->client->fetchPart($this->folder, $this->uid, $part['id']) : false;
 		}
 		return $this->bodyContent;
+	}
+
+	/**
+	 * The email's own text as plain text, without what it quotes: where to look for the sender's signature
+	 * (ConvomailPersonName). Cut at the first quote block or reply header.
+	 *
+	 * @param  int    $maxchars Length kept
+	 * @return string
+	 */
+	public function ownText($maxchars = 20000)
+	{
+		$part = $this->bodyPart();
+		$content = $this->bodyContent();
+		if (!$part || $content === false) {
+			return '';
+		}
+		$text = self::toUtf8($content['data'], $content['charset'] ?: $part['charset']);
+		if ($part['type'] === 'text/html') {
+			// Gmail, Outlook, Apple Mail and Thunderbird mark the quoted email in their own ways
+			$cut = preg_split('#<blockquote\b|<div[^>]+(?:class="[^"]*gmail_quote|id="(?:divRplyFwdMsg|appendonsend|mail-editor-reference-message-container))|<hr[^>]+id="?stopSpelling#i', $text, 2);
+			$text = (string) preg_replace('#<(?:style|script|head)\b.*?</(?:style|script|head)>#is', '', (string) $cut[0]);
+			$text = (string) preg_replace('#<br\s*/?>|</(?:p|div|tr|li|h[1-6]|table)>#i', "\n", $text);
+			$text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+		}
+		$out = array();
+		foreach (preg_split('/\r?\n/', $text) as $line) {
+			$trim = trim(str_replace("\xC2\xA0", ' ', $line));
+			if ($trim !== '' && ($trim[0] === '>' || preg_match('/^-{2,}\s*(?:Original Message|Αρχικό μήνυμα|Ursprüngliche Nachricht|Message d\'origine)/iu', $trim)
+				|| preg_match('/^(?:On|Στις|Am|Le|El|Il|Op) .{4,200}(?:wrote|έγραψε|schrieb|écrit|escribió|scritto|schreef)\s*:$/iu', $trim)
+				|| (!empty($out) && preg_match('/^(?:From|Από|De|Von|Da|Van)\s*:\s*\S+.*@/iu', $trim)))) {
+				break;
+			}
+			$out[] = $trim;
+		}
+		return dol_substr(implode("\n", $out), 0, $maxchars);
 	}
 
 	/**
