@@ -258,7 +258,7 @@ An optional column to the right of the open message, with the Dolibarr records t
 **Showing and hiding:** the columns button at the right of the message toolbar, the **×** on the panel, the mailbox **Display** menu, or the *Context panel* block of your *Mail accounts* tab, where **Default** follows the admin's choice again.
 - Your choice follows you to other browsers. An admin can set it for a user from that user's tab.
 - Drag the panel's edge to resize it, and double-click the edge to reset it.
-- On screens narrower than 1200 pixels, the button lays the panel over the message for that message only.
+- On screens narrower than 1200 pixels, the button lays the panel over the page for that message only, above Dolibarr's top bar. Close it with the **×**, a tap on the dimmed page, or a swipe to the right.
 
 The panel loads after the message, only while it is shown, and reads no message text.
 

@@ -159,7 +159,7 @@ There are two queries for all types: one `UNION ALL` count and one `UNION ALL` l
 |---|---|
 | Mailbox, list or table layout; Combined Inbox | Right of the message in the reading pane |
 | Full-page message (`message.php`) | Right column, sticky; the page widens to 1420 px while it shows |
-| Under 1200 px | Never in the flow. The toolbar button lays it over the message for that message only. Not remembered: a narrow window doesn't change the choice made on a wide one |
+| Under 1200 px | Never in the flow. The toolbar button lays it over the page for that message only, fixed to the screen at z-index 1006: above core's sticky top bar (1005), below its jQuery UI dialogs (1007). Closed by ×, a tap on the dimmed page behind it, or a swipe to the right. Not remembered: a narrow window doesn't change the choice made on a wide one |
 
 ## 6. Access
 
