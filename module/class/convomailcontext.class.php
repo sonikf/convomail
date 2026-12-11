@@ -53,6 +53,9 @@ class ConvomailContext
 	/** @var int Cards fetched so far */
 	private $nbcards = 0;
 
+	/** @var bool A card has the Attach button: html() adds its form once */
+	private $fileable = false;
+
 	/**
 	 * @param DoliDB $db Database handler
 	 */
@@ -721,7 +724,82 @@ class ConvomailContext
 
 		if ($h === '') {
 			$h = '<div class="cm-ctx-empty opacitymedium">'.$langs->trans('ConvomailContextEmpty').'</div>';
+		} elseif ($this->fileable) {
+			$h .= self::attachTemplate();
 		}
+		return $h;
+	}
+
+	/**
+	 * Card's opening tag; a record the user may add files to carries its type and id, for the Attach button
+	 *
+	 * @param  string       $type   ConvomailTargets type
+	 * @param  CommonObject $object Record
+	 * @return string HTML
+	 */
+	private function cardOpen($type, $object)
+	{
+		if (!$this->canAttach($type, $object)) {
+			return '<div class="cm-ctx-card">';
+		}
+		return '<div class="cm-ctx-card" data-cm-file-type="'.dol_escape_htmltag($type).'" data-cm-file-id="'.((int) $object->id).'">';
+	}
+
+	/**
+	 * Paperclip button of a card the user may add files to; css/convomail.css shows it only beside a message with
+	 * attachments, js/convomail.js opens the form of attachTemplate() under the card
+	 *
+	 * @param  string       $type   ConvomailTargets type
+	 * @param  CommonObject $object Record
+	 * @return string HTML
+	 */
+	private function attachButton($type, $object)
+	{
+		global $langs;
+
+		if (!$this->canAttach($type, $object)) {
+			return '';
+		}
+		$this->fileable = true;
+		$title = dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailContextAttachTo', ConvomailTargets::label($type, $object)));
+		return '<button type="button" class="cm-btn cm-iconbtn cm-ctx-attach" data-cm-ctx-attach="1" title="'.$title.'" aria-label="'.$title.'">'.img_picto('', 'fa-paperclip').'</button>';
+	}
+
+	/**
+	 * Whether the Attach button goes on a card: the File attachments tool is on, the user may add files to this
+	 * type and it has a documents folder. Only a hint: ajax/record.php checks the record again with fetchWritable().
+	 *
+	 * @param  string       $type   ConvomailTargets type
+	 * @param  CommonObject $object Record
+	 * @return bool
+	 */
+	private function canAttach($type, $object)
+	{
+		global $user;
+
+		return getDolGlobalInt('CONVOMAIL_TOOL_FILE') && empty($user->socid) && ConvomailTargets::canWrite($type, $user)
+			&& ConvomailTargets::uploadDir($type, $object) !== '';
+	}
+
+	/**
+	 * The form the Attach button opens under a card, once per panel; js/convomail.js adds the message's attachments
+	 * and posts it to ajax/record.php (action=file, target=other), as the "From this email" panel does
+	 *
+	 * @return string HTML
+	 */
+	private static function attachTemplate()
+	{
+		global $langs;
+
+		$h = '<template class="cm-ctx-attach-tpl"><form class="cm-ctx-attachform">';
+		$h .= '<div class="cm-ctx-title">'.$langs->trans('ConvomailContextAttachFiles').'</div>';
+		$h .= '<div class="cm-ctx-attach-files"></div>';
+		$h .= '<label class="cm-ctx-attach-logit"><input type="checkbox" name="logit" value="1" checked> '.$langs->trans('ConvomailAlsoLogEmail').'</label>';
+		$h .= '<div class="cm-ctx-attach-msgs"></div>';
+		$h .= '<div class="cm-ctx-attach-buttons">';
+		$h .= '<button type="submit" class="button small smallpaddingimp">'.img_picto('', 'fa-paperclip', 'class="pictofixedwidth"').$langs->trans('ConvomailContextAttachButton').'</button>';
+		$h .= '<button type="button" class="button small smallpaddingimp button-cancel" data-cm-ctx-attach-cancel="1">'.$langs->trans('Cancel').'</button>';
+		$h .= '</div></form></template>';
 		return $h;
 	}
 
@@ -868,11 +946,11 @@ class ConvomailContext
 			$lines = self::line($langs->trans('ConvomailContextAmountHT'), $amount).$lines;
 		}
 
-		$h = '<div class="cm-ctx-card">';
+		$h = $this->cardOpen($type, $object);
 		$h .= '<div class="cm-ctx-card-head"><span class="cm-ctx-ref">'.self::link($type, $object).'</span>';
 		// Invoices need the amount paid, as core's lists pass it: without it an unpaid one shows "Started"
 		$status = ($object instanceof Facture || $object instanceof FactureFournisseur) ? $object->getLibStatut(5, $alreadypaid) : $object->getLibStatut(5);
-		$h .= '<span class="cm-ctx-status">'.$status.'</span></div>';
+		$h .= '<span class="cm-ctx-status">'.$status.$this->attachButton($type, $object).'</span></div>';
 		$h .= '<div class="cm-ctx-lines">'.$lines.'</div>';
 		if (!empty($reasons)) {
 			$h .= '<div class="cm-ctx-reasons">';
@@ -982,8 +1060,8 @@ class ConvomailContext
 			$lines .= '<div class="cm-ctx-counts">'.$counts.'</div>';
 		}
 
-		$h = '<div class="cm-ctx-card">';
-		$h .= '<div class="cm-ctx-card-head"><span class="cm-ctx-ref">'.self::link('societe', $thirdparty).'</span></div>';
+		$h = $this->cardOpen('societe', $thirdparty);
+		$h .= '<div class="cm-ctx-card-head"><span class="cm-ctx-ref">'.self::link('societe', $thirdparty).'</span>'.$this->attachButton('societe', $thirdparty).'</div>';
 		$h .= '<div class="cm-ctx-lines">'.$lines.'</div>';
 		if ($by === 'domain' || $by === 'record') {
 			$h .= '<div class="cm-ctx-reasons"><span class="cm-ctx-reason">'.$langs->trans($by === 'domain' ? 'ConvomailContextByDomain' : 'ConvomailContextByRecord').'</span></div>';
@@ -1018,8 +1096,8 @@ class ConvomailContext
 				$lines .= self::line($langs->trans('ThirdParty'), self::link('societe', $tp));
 			}
 		}
-		$h = '<div class="cm-ctx-card">';
-		$h .= '<div class="cm-ctx-card-head"><span class="cm-ctx-ref">'.self::link('contact', $contact).'</span></div>';
+		$h = $this->cardOpen('contact', $contact);
+		$h .= '<div class="cm-ctx-card-head"><span class="cm-ctx-ref">'.self::link('contact', $contact).'</span>'.$this->attachButton('contact', $contact).'</div>';
 		$h .= '<div class="cm-ctx-lines">'.$lines.'</div>';
 		$h .= '</div>';
 		return $h;
@@ -1062,8 +1140,8 @@ class ConvomailContext
 		$emails = dol_buildpath('/convomail/project_emails.php', 1).'?id='.((int) $project->id);
 		$lines .= '<div class="cm-ctx-text"><a target="_blank" rel="noopener" href="'.dol_escape_htmltag($emails).'">'.img_picto('', 'fa-envelope', 'class="pictofixedwidth"').$langs->trans('ConvomailContextProjectEmails').'</a></div>';
 
-		$h = '<div class="cm-ctx-card">';
-		$h .= '<div class="cm-ctx-card-head"><span class="cm-ctx-ref">'.self::link('project', $project).'</span><span class="cm-ctx-status">'.$project->getLibStatut(5).'</span></div>';
+		$h = $this->cardOpen('project', $project);
+		$h .= '<div class="cm-ctx-card-head"><span class="cm-ctx-ref">'.self::link('project', $project).'</span><span class="cm-ctx-status">'.$project->getLibStatut(5).$this->attachButton('project', $project).'</span></div>';
 		$h .= '<div class="cm-ctx-lines">'.$lines.'</div>';
 		if ($suggested) {
 			$h .= '<div class="cm-ctx-reasons"><span class="cm-ctx-reason">'.$langs->trans('ConvomailContextSuggested').'</span></div>';

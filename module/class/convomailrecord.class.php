@@ -884,7 +884,7 @@ class ConvomailRecord
 		if (!$object) {
 			return array('ok' => false, 'errors' => array($langs->trans($target === 'other' && $tid <= 0 ? 'ConvomailPickARecord' : ($this->targets->error ?: 'ConvomailTargetUnknown'))));
 		}
-		$done = $this->fileAndLog($ttype, $object, $parts, (bool) GETPOSTINT('logit'), $user);
+		$done = $this->fileAndLog($ttype, $object, $parts, (bool) GETPOSTINT('logit'), $user, true);
 		if (empty($done['stored'])) {
 			return array('ok' => false, 'errors' => array_merge(array($langs->trans('ConvomailNothingFiled')), $done['notes']));
 		}
@@ -919,9 +919,10 @@ class ConvomailRecord
 	 * @param  string[]     $parts  Part ids
 	 * @param  bool         $logit  Log the email (or link its event) to the record
 	 * @param  User         $user   User
+	 * @param  bool         $onlyiffiled Log only when a file was stored (filing only: the user is told nothing was done)
 	 * @return array{stored:string[],notes:string[]}
 	 */
-	private function fileAndLog($type, $object, array $parts, $logit, User $user)
+	private function fileAndLog($type, $object, array $parts, $logit, User $user, $onlyiffiled = false)
 	{
 		global $langs;
 
@@ -934,7 +935,7 @@ class ConvomailRecord
 			$filer->cleanup();
 			$notes = self::filerNotes($filer);
 		}
-		if ($logit) {
+		if ($logit && (!$onlyiffiled || !empty($stored))) {
 			// socid or fk_soc, depending on the record's class (neither is declared on CommonObject)
 			// @phan-suppress-next-line PhanUndeclaredProperty
 			$socid = ($type === 'societe') ? (int) $object->id : (int) ($object->socid ?? ($object->fk_soc ?? 0));

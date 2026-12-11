@@ -1100,7 +1100,7 @@ class ConvomailView
 			$h .= '<div class="cm-attachments">';
 			foreach ($attachments as $att) {
 				$name = $att['name'] !== '' ? $att['name'] : $langs->transnoentitiesnoconv('ConvomailUnnamedPart', is_string($att['id']) ? $att['id'] : '');
-				$h .= '<a class="cm-attachment" href="'.dol_escape_htmltag($att['url']).'">'.img_mime($name, '', 'pictofixedwidth').dol_escape_htmltag($name).' <span class="opacitymedium">'.dol_print_size($att['size'], 1, 1).'</span></a>';
+				$h .= '<a class="cm-attachment" href="'.dol_escape_htmltag($att['url']).'" data-cm-part="'.dol_escape_htmltag((string) $att['id']).'" data-cm-type="'.dol_escape_htmltag((string) $att['type']).'">'.img_mime($name, '', 'pictofixedwidth').dol_escape_htmltag($name).' <span class="opacitymedium">'.dol_print_size($att['size'], 1, 1).'</span></a>';
 			}
 			$h .= '</div>';
 		}
