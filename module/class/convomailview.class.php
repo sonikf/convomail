@@ -1117,7 +1117,7 @@ class ConvomailView
 			$h .= '<div class="cm-attachments">';
 			foreach ($attachments as $att) {
 				$name = $att['name'] !== '' ? $att['name'] : $langs->transnoentitiesnoconv('ConvomailUnnamedPart', is_string($att['id']) ? $att['id'] : '');
-				$h .= '<a class="cm-attachment" href="'.dol_escape_htmltag($att['url']).'">'.img_mime($name, '', 'pictofixedwidth').dol_escape_htmltag($name).' <span class="opacitymedium">'.dol_print_size($att['size'], 1, 1).'</span></a>';
+				$h .= '<a class="cm-attachment" href="'.dol_escape_htmltag($att['url']).'" data-cm-part="'.dol_escape_htmltag((string) $att['id']).'" data-cm-type="'.dol_escape_htmltag((string) $att['type']).'">'.img_mime($name, '', 'pictofixedwidth').dol_escape_htmltag($name).' <span class="opacitymedium">'.dol_print_size($att['size'], 1, 1).'</span></a>';
 			}
 			$h .= '</div>';
 		}
@@ -1160,6 +1160,8 @@ class ConvomailView
 
 		$open = convomail_context_panel();
 		$h = '<div class="cm-resize cm-resize-col cm-resize-ctx'.($open ? '' : ' cm-context-closed').'" data-col="ctx" role="separator" aria-orientation="vertical" tabindex="0" title="'.dol_escape_htmltag($langs->trans('ConvomailResizeHelp')).'"></div>';
+		// Narrow screens only (css/convomail.css): the dimmed page behind the open panel; a tap on it closes the panel
+		$h .= '<div class="cm-context-backdrop" data-cm-context-close="1" aria-hidden="true"></div>';
 		$h .= '<aside class="cm-context'.($open ? '' : ' cm-context-closed').'" data-url="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/context.php', 1).$base).'" data-token="'.newToken().'" data-error="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailContextError')).'" aria-label="'.dol_escape_htmltag($langs->trans('ConvomailContext')).'">';
 		$h .= '<div class="cm-context-head"><span class="cm-context-title">'.img_picto('', 'fa-columns', 'class="pictofixedwidth opacitymedium"').$langs->trans('ConvomailContext').'</span>';
 		$h .= '<button type="button" class="cm-btn cm-iconbtn" data-cm-context-close="1" title="'.dol_escape_htmltag($langs->trans('ConvomailContextClose')).'" aria-label="'.dol_escape_htmltag($langs->trans('ConvomailContextClose')).'">'.img_picto('', 'fa-times').'</button></div>';

@@ -214,6 +214,69 @@
 		qsa('iframe.convomail-body', split).forEach(fit);
 	}
 
+	/*
+	 * Narrow screens: swipe the open panel to the right to close it, as a native side sheet. Only a move that is
+	 * mostly horizontal counts, so scrolling the cards never closes it; a third of its width or a flick closes it,
+	 * anything less springs back.
+	 */
+	var swipe = null;
+	document.addEventListener('pointerdown', function (ev) {
+		var panel = ev.target.closest('aside.cm-context.cm-context-forced');
+		if (!panel || ev.pointerType === 'mouse' || !ev.isPrimary || ev.target.closest('input, select, textarea')) {
+			return;
+		}
+		swipe = { panel: panel, id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: Date.now(), dx: 0, active: false };
+	});
+	document.addEventListener('pointermove', function (ev) {
+		if (!swipe || ev.pointerId !== swipe.id) {
+			return;
+		}
+		var dx = ev.clientX - swipe.x;
+		var dy = ev.clientY - swipe.y;
+		if (!swipe.active) {
+			if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+				swipe = null;	// a scroll
+				return;
+			}
+			if (dx < 10 || dx < Math.abs(dy) * 1.5) {
+				return;
+			}
+			swipe.active = true;
+			swipe.panel.classList.add('cm-context-swiping');
+		}
+		swipe.dx = Math.max(0, dx);
+		swipe.panel.style.transform = 'translateX(' + swipe.dx + 'px)';
+	});
+	function endSwipe(ev) {
+		if (!swipe || ev.pointerId !== swipe.id) {
+			return;
+		}
+		var s = swipe;
+		swipe = null;
+		if (!s.active) {
+			return;
+		}
+		var panel = s.panel;
+		// The finger may lift on a link: that ends the swipe, it is not a tap (browsers that send a click send it at once)
+		var noclick = function (c) { c.preventDefault(); c.stopPropagation(); };
+		document.addEventListener('click', noclick, true);
+		window.setTimeout(function () { document.removeEventListener('click', noclick, true); }, 50);
+		var close = ev.type === 'pointerup' && (s.dx > panel.offsetWidth / 3 || s.dx / Math.max(1, Date.now() - s.t) > 0.5);
+		panel.classList.remove('cm-context-swiping');
+		panel.classList.add('cm-context-settling');
+		panel.style.transform = close ? 'translateX(100%)' : '';
+		window.setTimeout(function () {
+			panel.classList.remove('cm-context-settling');
+			panel.style.transform = '';
+			var split = panel.closest('.cm-split');
+			if (close && split) {
+				setContext(split, false);
+			}
+		}, 180);
+	}
+	document.addEventListener('pointerup', endSwipe);
+	document.addEventListener('pointercancel', endSwipe);
+
 	document.addEventListener('click', function (ev) {
 		var btn = ev.target.closest('[data-cm-context-toggle], [data-cm-context-close]');
 		var split = btn ? btn.closest('.cm-split') : null;
@@ -222,6 +285,106 @@
 		}
 		ev.preventDefault();
 		setContext(split, btn.hasAttribute('data-cm-context-toggle') ? !contextOpen(split) : false);
+	});
+
+	/*
+	 * Attach button of a context card: files ticked attachments of the open message on that card's record, through
+	 * the "From this email" endpoint (ajax/record.php action=file), which checks the record and every file again
+	 */
+	function closeAttachForm(card) {
+		var form = qs('.cm-ctx-attachform', card);
+		if (form) {
+			form.remove();
+		}
+		var btn = qs('[data-cm-ctx-attach]', card);
+		if (btn) {
+			btn.classList.remove('cm-active');
+		}
+	}
+
+	function openAttachForm(card) {
+		var split = card.closest('.cm-split');
+		var tpl = split ? qs('template.cm-ctx-attach-tpl', split) : null;
+		var atts = split ? qsa('.cm-view-main .cm-attachment[data-cm-part]', split) : [];
+		if (!tpl || !atts.length) {
+			return;
+		}
+		qsa('.cm-ctx-card', split).forEach(closeAttachForm);	// one form at a time
+		var form = tpl.content.firstElementChild.cloneNode(true);
+		var list = qs('.cm-ctx-attach-files', form);
+		// Tick the PDFs (a vendor's invoice), else the only file; the user changes it before attaching
+		var pdfs = atts.filter(function (a) { return /pdf/i.test(a.getAttribute('data-cm-type') || '') || /\.pdf\b/i.test(a.textContent); });
+		atts.forEach(function (a) {
+			var label = document.createElement('label');
+			label.className = 'cm-ctx-attach-file';
+			var box = document.createElement('input');
+			box.type = 'checkbox';
+			box.name = 'parts[]';
+			box.value = a.getAttribute('data-cm-part');
+			box.checked = pdfs.length ? pdfs.indexOf(a) >= 0 : atts.length === 1;
+			label.appendChild(box);
+			var name = document.createElement('span');
+			Array.prototype.forEach.call(a.childNodes, function (n) { name.appendChild(n.cloneNode(true)); });
+			label.appendChild(name);
+			list.appendChild(label);
+		});
+		card.appendChild(form);
+		qs('[data-cm-ctx-attach]', card).classList.add('cm-active');
+		form.scrollIntoView({ block: 'nearest' });
+	}
+
+	function submitAttachForm(form) {
+		var card = form.closest('.cm-ctx-card');
+		var split = card.closest('.cm-split');
+		var line = qs('.cm-view-main .cm-recordline', split);
+		var msgs = qs('.cm-ctx-attach-msgs', form);
+		if (!line || form.classList.contains('loading')) {
+			return;
+		}
+		var fd = new FormData(form);	// none ticked: ajax/record.php answers "Tick at least one file."
+		fd.append('token', line.getAttribute('data-token'));
+		fd.append('action', 'file');
+		fd.append('target', 'other');
+		fd.append('othertype', card.getAttribute('data-cm-file-type'));
+		fd.append('otherid', card.getAttribute('data-cm-file-id'));
+		form.classList.add('loading');
+		fetch(line.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin' })
+			.then(function (r) { return r.json(); })
+			.then(function (res) {
+				form.classList.remove('loading');
+				if (!res.ok) {
+					// Translated by ajax/record.php, escaped there, as the "From this email" panel shows them
+					msgs.innerHTML = (res.errors || [res.error || 'Error']).map(function (e) { return '<div class="error">' + e + '</div>'; }).join('');
+					return;
+				}
+				notify(res.message + ((res.notes || []).length ? '<br>' + res.notes.join('<br>') : ''), true);
+				closeAttachForm(card);
+			})
+			.catch(function () {
+				form.classList.remove('loading');
+				notify('Error', false);
+			});
+	}
+
+	document.addEventListener('click', function (ev) {
+		var btn = ev.target.closest('[data-cm-ctx-attach], [data-cm-ctx-attach-cancel]');
+		var card = btn ? btn.closest('.cm-ctx-card') : null;
+		if (!card) {
+			return;
+		}
+		ev.preventDefault();
+		if (btn.hasAttribute('data-cm-ctx-attach-cancel') || qs('.cm-ctx-attachform', card)) {
+			closeAttachForm(card);
+		} else {
+			openAttachForm(card);
+		}
+	});
+
+	document.addEventListener('submit', function (ev) {
+		if (ev.target.classList && ev.target.classList.contains('cm-ctx-attachform')) {
+			ev.preventDefault();
+			submitAttachForm(ev.target);
+		}
 	});
 
 	function openThreadItem(item, showimages) {

@@ -879,3 +879,7 @@ ConvomailContextSection_project = Έργο: κατάσταση, ημερομην
 ConvomailContextSection_open = Ανοιχτά έγγραφα του τρίτου μέρους
 ConvomailContextOpenLimitSetting = Ανοιχτά έγγραφα ανά τύπο
 ConvomailContextOpenLimitSettingDesc = Τα πιο πρόσφατα ανοιχτά έγγραφα που εμφανίζονται ανά τύπο στο "Ανοιχτά για …". Η κάρτα του τρίτου μέρους εξακολουθεί να τα μετρά όλα.
+# Context panel: attach a file from the email to a card's record (ConvomailContext, js/convomail.js)
+ConvomailContextAttachTo = Επισύναψη αρχείου από αυτό το email στο %s
+ConvomailContextAttachFiles = Επισύναψη από αυτό το email
+ConvomailContextAttachButton = Επισύναψη

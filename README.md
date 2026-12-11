@@ -256,12 +256,13 @@ An optional column to the right of the open message, with the Dolibarr records t
 - **Contact** and **project** (status, dates, opportunity, open tasks, a link to its Emails tab). A project Convomail only guesses is marked *Suggested*.
 - **Open for \<third party\>:** its open documents not shown above, three per type by default.
 - **Cards:** each shows the ref (opens in a new tab), the status and the key figures: amount, valid until, delivery, due date and remaining to pay. Late items are flagged.
+- **Attach from the email:** when the message has attachments, a paperclip on each card you may add files to opens a short list of them under the card. PDFs are ticked first. **Attach** files the ticked ones on that record, as **File attachments...** does, with the same checks; *Also log the email on this record* is ticked by default.
 - **Rights:** you only see records you may open. A sales representative sees only their own customers, and amounts follow the read rights. An admin can hide amounts for everyone, for shared screens.
 
 **Showing and hiding:** the columns button at the right of the message toolbar, the **×** on the panel, the mailbox **Display** menu, or the *Context panel* block of your *Mail accounts* tab, where **Default** follows the admin's choice again.
 - Your choice follows you to other browsers. An admin can set it for a user from that user's tab.
 - Drag the panel's edge to resize it, and double-click the edge to reset it.
-- On screens narrower than 1200 pixels, the button lays the panel over the message for that message only.
+- On screens narrower than 1200 pixels, the button lays the panel over the page for that message only, above Dolibarr's top bar. Close it with the **×**, a tap on the dimmed page, or a swipe to the right.
 
 The panel loads after the message, only while it is shown, and reads no message text.
 

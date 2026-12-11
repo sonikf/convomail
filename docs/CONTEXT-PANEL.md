@@ -126,6 +126,10 @@ Every record goes through `ConvomailTargets::fetchVisible()` first, so only what
 
 - Status uses `getLibStatut(5)`. Links use the type's `getNomUrl()` **without tooltip**: core binds tooltips at page load, and HTML fetched later gets none. Contacts get a plain link, since `Contact::getNomUrl()`'s arguments changed between Dolibarr 20 and develop.
 - Dates go through `dol_print_date(…, 'day', 'tzuserrel')`, amounts through `price(…, 0, $langs, 1, -1, -1, $conf->currency)`.
+- **Attach** (paperclip in the card head): on a card whose type the user may add files to (`ConvomailTargets::canWrite()`, a documents folder from `uploadDir()`), when the **File attachments** tool is on.
+  - The card carries `data-cm-file-type` / `data-cm-file-id`; the panel adds one `<template class="cm-ctx-attach-tpl">` form when a card has the button.
+  - The button shows only when the open message offers **File attachments...** (`.cm-split:has(… [data-cm-record="file"])`), so the panel endpoint still reads no message structure.
+  - The form lists the message's attachments (`.cm-attachment[data-cm-part]` of the reading pane, not the thread's), PDFs ticked, else the only file. It posts to `ajax/record.php` `action=file`, `target=other`: `ConvomailRecord::file()` checks the record with `fetchWritable()` and every file through `ConvomailFiler`, like the "From this email" panel. Nothing is filed until the user presses **Attach**.
 
 ### 5.3 What "open" means (`ConvomailContext::openRules()`)
 
@@ -155,7 +159,7 @@ There are two queries for all types: one `UNION ALL` count and one `UNION ALL` l
 |---|---|
 | Mailbox, list or table layout; Combined Inbox | Right of the message in the reading pane |
 | Full-page message (`message.php`) | Right column, sticky; the page widens to 1420 px while it shows |
-| Under 1200 px | Never in the flow. The toolbar button lays it over the message for that message only. Not remembered: a narrow window doesn't change the choice made on a wide one |
+| Under 1200 px | Never in the flow. The toolbar button lays it over the page for that message only, fixed to the screen at z-index 1006: above core's sticky top bar (1005), below its jQuery UI dialogs (1007). Closed by ×, a tap on the dimmed page behind it, or a swipe to the right. Not remembered: a narrow window doesn't change the choice made on a wide one |
 
 ## 6. Access
 
@@ -166,6 +170,7 @@ There are two queries for all types: one `UNION ALL` count and one `UNION ALL` l
   - A linked card names its source only when that source is visible.
 - Open counts and lists only cover types the user may read, and only when the third party itself is visible.
 - Nothing from the email body is read. Subjects and addresses go through the usual escaping.
+- The Attach button is only a hint: `ajax/record.php` checks the File attachments tool, the account, the record's write right and row access, and each file again.
 
 Tested as a user with only third-party and order read rights:
 - Not a sales representative of the customer: empty panel.
@@ -206,6 +211,7 @@ Fixtures in `dev/context/` (see that folder's comments):
 | Layout | Closed panel not fetched; resize saved per browser; overlay under 1200 px not remembered; full-page view |
 
 Not covered yet:
+- **Attach** on the dev stack: the button, the ticked PDFs, filing on the record and logging the email.
 - Dolibarr 20 (`dev/compat/`).
 - Dark theme.
 - Real Gmail / Microsoft 365 threads.
@@ -214,7 +220,6 @@ Not covered yet:
 
 - **Card actions**, each opening the existing panels, never acting by itself:
   - *Link this email here* (the Link to record panel with the record chosen)
-  - *File attachments here*
   - *Reply with this document* (compose with origin set, so the trackid follows)
 - **Attachment names** as a signal: core names a document's PDF after its ref (`PR2612-0042.pdf`), and customers often send it back signed.
 - **The panel in compose** for replies, to quote an amount or a date.

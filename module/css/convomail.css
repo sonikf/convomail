@@ -176,6 +176,7 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 .cm-context { flex: 0 0 var(--cm-ctx-w, 300px); width: var(--cm-ctx-w, 300px); min-width: 0; overflow-y: auto; background: var(--colorbackbody, #fff); font-size: .92em; }
 .cm-pane > .cm-split > .cm-context { height: 100%; }
 .cm-split > .cm-context-closed { display: none; }
+.cm-split > .cm-context-backdrop { display: none; }
 .cm-context-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; background: var(--colorbackbody, #fff); border-bottom: 1px solid var(--cm-border, #d8d8d8); font-weight: 600; }
 .cm-context-body { padding: 2px 12px 12px; }
 .cm-context.loading .cm-context-body { opacity: .55; }
@@ -196,6 +197,18 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 .cm-ctx-count { white-space: nowrap; }
 .cm-ctx-others { margin: 4px 0 0; overflow-wrap: anywhere; }
 .cm-ctx-empty { padding: 20px 4px; text-align: center; }
+/* Attach a file of the open email to a card's record: only beside a message the File attachments tool can file from */
+.cm-ctx-attach { display: none; margin-left: 4px; vertical-align: middle; }
+.cm-split:has(.cm-view-main .cm-recordline [data-cm-record="file"]) .cm-ctx-attach { display: inline-block; }
+.cm-ctx-attach.cm-active { background: var(--cm-selected, #e8eefc); }
+.cm-ctx-attachform { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--cm-border, #d8d8d8); }
+.cm-ctx-attachform.loading { opacity: .55; pointer-events: none; }
+.cm-ctx-attachform .cm-ctx-title { margin-bottom: 4px; }
+.cm-ctx-attach-file, .cm-ctx-attach-logit { display: flex; align-items: flex-start; gap: 6px; padding: 3px 0; overflow-wrap: anywhere; }
+.cm-ctx-attach-file input, .cm-ctx-attach-logit input { margin-top: 3px; }
+.cm-ctx-attach-logit { margin-top: 4px; color: var(--cm-muted, #777); }
+.cm-ctx-attach-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cm-ctx-attach-msgs:empty { display: none; }
 .cm-page .cm-split { align-items: flex-start; }
 .cm-page .cm-resize-ctx { display: none; }
 .cm-page .cm-context { position: sticky; top: 8px; max-height: calc(100vh - 16px); margin-left: 12px; border: 1px solid var(--colortopbordertitle1, #d8d8d8); border-radius: 6px; }
@@ -204,8 +217,17 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 @media (max-width: 1199px) {
 	.cm-split > .cm-resize-ctx { display: none; }
 	.cm-split > .cm-context { display: none; }
-	.cm-split > .cm-context.cm-context-forced { display: block; position: absolute; top: 0; right: 0; bottom: 0; z-index: 5; width: min(340px, 92%); box-shadow: -4px 0 16px rgba(0, 0, 0, .18); }
-	.cm-page .cm-split > .cm-context.cm-context-forced { position: fixed; max-height: none; margin: 0; border-radius: 0; z-index: 1000; }
+	/* A sheet over the whole screen, above core's sticky top bar (z-index 1005) and below its jQuery UI dialogs
+	   (1007), as core layers them; insets keep the × clear of the notch in an iOS home-screen app */
+	.cm-split > .cm-context.cm-context-forced,
+	.cm-page .cm-split > .cm-context.cm-context-forced { display: block; position: fixed; top: 0; right: 0; bottom: 0; z-index: 1006; width: min(340px, 92vw); max-height: none; margin: 0; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0; border-radius: 0; box-sizing: border-box; overscroll-behavior: contain; box-shadow: -4px 0 16px rgba(0, 0, 0, .18); }
+	.cm-split > .cm-context.cm-context-forced > .cm-context-head { padding-top: calc(6px + env(safe-area-inset-top, 0px)); }
+	/* Same layer as the panel, before it in the page, so under it; pan-y leaves vertical scrolling to the browser
+	   and horizontal moves to the swipe that closes the panel (js/convomail.js) */
+	.cm-split > .cm-context-backdrop:has(+ .cm-context-forced) { display: block; position: fixed; inset: 0; z-index: 1006; background: rgba(0, 0, 0, .35); }
+	.cm-split > .cm-context.cm-context-forced { touch-action: pan-y; }
+	.cm-split > .cm-context.cm-context-swiping { transition: none; }
+	.cm-split > .cm-context.cm-context-settling { transition: transform .18s ease-out; }
 }
 
 /* Full-page message view */
