@@ -2,7 +2,7 @@
 
 Spec for exposing Convomail to AI assistants (Claude, the Dolibarr assistant, any MCP client) through the MCP server of Dolibarr's AI module. Status: **experimental MVP** (1.5.0; stable target Dolibarr v26).
 
-**Experimental.** Core's MCP side is still moving (tool contract, categories, privacy rules), so these tools stay out of production installs until Dolibarr v26: `addMcpTools()` registers nothing unless `MAIN_FEATURES_LEVEL >= 1`, the same switch core puts its experimental AI options behind. Set *Home → Setup → Other → MAIN_FEATURES_LEVEL* to `1` (experimental) to use them. Verified on Dolibarr 24.0.3 (a dev stack and a production install, November–December 2026): registration, all five tools, and the access checks as a non-admin.
+**Experimental.** Core's MCP side is still moving (tool contract, categories, privacy rules), so these tools stay out of production installs until Dolibarr v26: `addMcpTools()` registers nothing unless `MAIN_FEATURES_LEVEL >= 1`, the same switch core puts its experimental AI options behind. Set *Home → Setup → Other → MAIN_FEATURES_LEVEL* to `1` (experimental) to use them. Verified on Dolibarr 24.0.3 (a dev stack and a production install, November–December 2026): registration, the five database tools, and the access checks as a non-admin. The three live mailbox tools of phase 2 are newer and not part of that check yet.
 
 - Roadmap item: "Mailbox tools for core's AI assistant" ([ROADMAP.md](ROADMAP.md))
 - Pattern followed: `doli-metamessenger`'s MCP tools (Instagram/Messenger DMs), which run in production on Dolibarr 24.0.3
@@ -24,7 +24,7 @@ The AI module's MCP server already lets an assistant read customers, invoices, s
 - 24.0.x doesn't enforce `getRequiredRights()`, so `execute()` checks the right itself. Develop does both.
 - Errors use the same two shapes as metamessenger: `['error' => …]` where core has `McpTool::NO_WRITE` (develop), an `isError` content block otherwise (24.0.x turns a plain `error` into "Internal server error").
 - Existing installs: the hook list is rewritten on the next version bump (`upgradeSchema()`), or by disabling and enabling the module.
-- If the admin saved an explicit tool list in the AI module's MCP server setup (`AI_MCP_SERVER_ALLOWED_TOOLS`), the new tools must be ticked there.
+- If the admin saved an explicit tool list, the new tools must be ticked there: the MCP server's (`AI_MCP_SERVER_ALLOWED_TOOLS`) for outside clients, and on develop the assistant's own (`AI_ASSISTANT_ALLOWED_TOOLS`).
 
 ## 3. Naming
 
@@ -62,7 +62,7 @@ Rules specific to these three:
 
 ### What "email" means in the MVP
 
-Only messages Convomail **sent or filed**: rows of `llx_convomail_message` joined to their `llx_actioncomm` event. That is what Dolibarr already knows about a customer. The tools don't read the live mailbox, so unfiled mail doesn't appear (the tools say so in their answers).
+Only messages Convomail **sent or filed**: rows of `llx_convomail_message` joined to their `llx_actioncomm` event. That is what Dolibarr already knows about a customer. These five tools don't read the live mailbox, so unfiled mail doesn't appear in them (they say so in their answers); the phase 2 tools above read it.
 
 Attachments are the files that were copied into Dolibarr when the email was filed (the agenda event's documents, `{agenda}/{eventid}/`); the mailbox copy may hold more. Only a file the directory listing returns is opened — the file name from the model is matched against that listing, never used to build a path.
 
@@ -82,7 +82,7 @@ The concern: Dolibarr often runs on shared hosting with CPU and process limits.
 
 - **No IMAP in the MVP tools.** The five MVP tools are SQL on Dolibarr's own tables; attachments are read from the agenda event's own document folder on disk. Only the phase 2 tools open a mail-server connection: one per call, header search by default, one folder and one page (≤ 50) at a time.
 - Search matches header columns only (subject, From, To, Cc, third-party name), never the HTML body, and always within a date window (≤ 365 days) and a page (≤ 50).
-- Lookups go through existing indexes (`uk_convomail_message_account_msgid`, `idx_convomail_message_fk_actioncomm`), except replies by `in_reply_to`, which has no index: see open question 4.
+- Lookups go through existing indexes (`uk_convomail_message_account_msgid`, `idx_convomail_message_fk_actioncomm`), and replies by `in_reply_to` through `idx_convomail_message_account_reply` (review outcome 4).
 - Bodies are read once per thread, in one query. `convomail_get_email` reads one body and lists one folder; `convomail_get_attachment` reads one file, capped at `CONVOMAIL_FILE_MAX_SIZE` and 20,000 characters of text (PDFs: 5 pages).
 
 ## 7. Untrusted content
@@ -103,6 +103,6 @@ Subjects and bodies are written outside Dolibarr. They go back between random ma
 2. **`readall` / `readhierarchy` stay out of MCP.** A reason written by a model proves nothing. If reading through them ever comes, it is assistant-only, with the reason asked from the person in the chat and logged.
 3. **Collector-filed mail stays invisible for now** (no `llx_convomail_message` row). Later phase: add the link row when a collector files, and backfill existing events. Not a search of `llx_actioncomm` by agenda rights, which would let `agenda/allactions/read` open every mailbox.
 4. **Index: done.** `idx_convomail_message_account_reply (fk_account, in_reply_to)` (`update_1.5.0.sql`), matching how the thread walk filters.
-5. **Naming.** `convomail_` stays. A rule that module tools carry their module name belongs in core's MCP skill for modules (proposed upstream in #38356); core could warn on an unprefixed module tool rather than refuse it.
+5. **Naming.** `convomail_` stays. A rule that module tools carry their module name belongs in the MCP chapter of core's `skill-doli-devmodule` (#38356: a chapter, not a separate skill); core could warn on an unprefixed module tool rather than refuse it.
 
 **Who this serves until v26.** Small teams can run the tools today behind the experimental gate. The controls larger back offices need — per-user keys (v25), per-person accountability, any logged-reason path — are core's to ship; installs that need them leave experimental features off until v26.

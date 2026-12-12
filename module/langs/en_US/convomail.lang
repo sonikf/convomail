@@ -723,9 +723,9 @@ ConvomailReadNotifyText = Your mailbox %s was opened in Dolibarr by %s on %s, th
 
 # AI assistant tools over MCP, experimental (admin/setup.php, docs/MCP.md)
 ConvomailSetupMcp = AI assistant tools (experimental)
-ConvomailSetupMcpIntro = Read-only tools that let an AI assistant search and read the emails Convomail sent or filed, through the MCP server of the AI module. Experimental while core's MCP side settles (expected with Dolibarr v26): the tools register only when experimental features are on (MAIN_FEATURES_LEVEL 1 or more). Details in the module's docs/MCP.md.
+ConvomailSetupMcpIntro = Read-only tools that let an AI assistant search and read the emails Convomail sent or filed, and one mailbox on the mail server (nothing is marked read), through the MCP server of the AI module. Experimental while core's MCP side settles (expected with Dolibarr v26): the tools register only when experimental features are on (MAIN_FEATURES_LEVEL 1 or more). Details in the module's docs/MCP.md.
 ConvomailMcpTools = MCP tools
-ConvomailMcpToolsDesc = convomail_list_accounts, convomail_search_emails, convomail_get_thread, convomail_get_email, convomail_get_attachment. Each user sees only the mailboxes they can already read here: their own and the shared ones they were granted. If the MCP server setup keeps an explicit tool list, they must also be ticked there.
+ConvomailMcpToolsDesc = convomail_list_accounts, convomail_search_emails, convomail_get_thread, convomail_get_email, convomail_get_attachment, convomail_search_mailbox, convomail_get_message, convomail_get_message_attachment. Each user sees only the mailboxes they can already read here: their own and the shared ones they were granted. If the MCP server or the assistant setup keeps an explicit tool list, they must also be ticked there.
 ConvomailMcpNoServer = Not available: this Dolibarr has no MCP server (it comes with the AI module, Dolibarr 24+)
 ConvomailMcpGatedOff = Off: experimental features are disabled (MAIN_FEATURES_LEVEL is 0)
 ConvomailMcpOn = On: the tools register with the AI module's MCP server
