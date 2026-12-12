@@ -210,8 +210,7 @@ if ($action == 'thirdpartycreated') {
 			print '<tr><td class="titlefieldcreate" colspan="2"><label><input type="checkbox" name="logit" value="1" checked> '.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailLogThisEmailOn', $soc->name)).'</label></td></tr>';
 		}
 		print '</table>';
-		print '<div class="center"><input type="submit" class="button button-save" value="'.dol_escape_htmltag($langs->trans('Save')).'"> ';
-		print '<a class="button button-cancel" href="'.dol_escape_htmltag($selfurl).'">'.$langs->trans('Cancel').'</a></div>';
+		print $form->buttonsSaveCancel('Save');
 		print '</form><br>';
 	}
 }
@@ -252,8 +251,7 @@ if ($action == 'log') {
 			print '<tr><td>'.$langs->trans('MailFile').'</td><td><label><input type="checkbox" name="copyfiles" value="1" checked> '.$langs->trans('ConvomailCopyAttachments', count($attachments)).'</label></td></tr>';
 		}
 		print '</table>';
-		print '<div class="center"><input type="submit" class="button button-save" value="'.dol_escape_htmltag($langs->trans('ConvomailLogToConfirm')).'"> ';
-		print '<a class="button button-cancel" href="'.dol_escape_htmltag($selfurl).'">'.$langs->trans('Cancel').'</a></div>';
+		print $form->buttonsSaveCancel('ConvomailLogToConfirm');
 		print '</form><br>';
 	}
 }

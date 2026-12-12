@@ -79,6 +79,7 @@ convomail/
     attachment.php        Streams one MIME part
     ajax/message.php      Reading-pane HTML fragment
     ajax/thread.php       Conversation under a message, and one of its messages opened
+    ajax/context.php      Context panel right of a message (HTML fragment), and the user's show/hide choice
     ajax/folder.php       Folder management: create, rename, delete an empty folder (JSON)
     ajax/action.php       Mailbox actions (JSON)
     ajax/poll.php         New-mail check of the mailbox page (JSON, 6.2b)
@@ -86,6 +87,7 @@ convomail/
     ajax/combined.php     Mark all as read of the Combined Inbox (JSON, 6.2d)
     ajax/template.php     Email template, substituted (JSON)
     ajax/projectcontacts.php  Project contacts for compose chips (JSON)
+    ajax/thirdpartycontacts.php  A third party's address and contacts for compose chips (JSON)
     ajax/addresses.php    Address suggestions for To / Cc / Bcc (JSON)
     ajax/debug.php        Diagnostics (admin + debug mode)
     public/open.php       Open-tracking image (no login)
@@ -200,6 +202,7 @@ Keys: unique `(fk_account, msgid)`, unique `track_key`, `fk_actioncomm`.
 | `ConvomailMailboxClient` (interface) | What the module needs from a mailbox protocol | `testConnection`, `listFolders`, `listMessages`, `fetchMessage`, `fetchPart`, `setSeen`, `setFlag`, `moveMessages`, `append`, `createFolder`, `renameFolder`, `deleteFolder`, `folderStatus`, `folderNamespace`, `findSentFolder`, `findFolderByRole`, `findRelated` |
 | `ConvomailHordeMailboxClient` | IMAP implementation (Horde_Imap_Client). Returns plain arrays, never Horde objects | Summaries carry `uid, msgid, subject, date, from/to/cc/reply_to, in_reply_to, references, seen, answered, flagged, size, has_attachments, snippet`. `fetchMessage()` adds `parts` (`id, type, charset, name, disposition, cid, size`). Fallbacks: In-Reply-To from headers when ENVELOPE omits it; whole small parts when partial fetch returns nothing. `listFolders()` keeps subscribed folders only (`MBOX_SUBSCRIBED_EXISTS`; Horde always counts INBOX, so INBOX alone = no subscriptions = every folder), plus INBOX and the account's Sent folder. `createFolder()` subscribes and `renameFolder()` moves the subscription only when the server keeps subscriptions (`subscribedNames()`), or the first one would hide every other folder. `folderNamespace()` (personal prefix such as `INBOX.` + separator; `getNamespaces()` with `ob_return`), `folderStatus()` (messages, subfolders), `deleteFolder()`. `folderTree()` returns the list in tree order with `parent`, `depth`, `children`, `display` (name, or the unlisted levels too: "Ghost › Child") and `path` ("Clients › Acme", for menus): hierarchy read after the namespace prefix, standard folders always top level. `renameFolder()` moves the subscriptions of the folder and its subfolders |
 | `ConvomailThread` | Conversation of a message across Inbox, Sent, Archive | `folders()`, `find()` (rounds of `findRelated()`), `html()`, `bodyHtml()` |
+| `ConvomailContext` | Context panel: the records around one email (6.14) | `collect()` (conversation documents, third party, contact, project, open documents; every record through `fetchVisible()`), `html()`, `hookCards()`, `openRules()`, static settings `sections()`, `showAmounts()`, `openLimit()`, `canRead()` |
 | `ConvomailRenderer` | Message body to safe HTML | `cleanBody($allowImages, $forStorage)`, `iframeDocument()`, `attachments()`, static `purify()` (HTMLPurifier; `cid:` scheme via `ConvomailHTMLPurifierCidScheme`) |
 | `ConvomailTransport` | Send through the account's SMTP via `CMailFile`, copy to Sent | `send()`, `buildTrackId()`. Private: `overrideSmtpSettings()` / `restoreSmtpSettings()` (in-memory `MAIN_MAIL_*_CONVOMAIL`), `dedupePastedImages()` (core bug), `copyToSent()` |
 | `ConvomailMatcher` | Addresses to contacts and third parties | `parseAddresses()`, `mapEmails()` (per address), `matchRecipients()` (contacts + single third party), `loggedEvents()` (Message-ID → event) |
@@ -221,7 +224,7 @@ Keys: unique `(fk_account, msgid)`, unique `track_key`, `fk_actioncomm`.
    - `replyto` (an agenda event);
    - `accountid` + `folder` + `uid` + `mode=reply|replyall|forward` (a mailbox message).
 
-   Signature (`$user->signature`) when `CONVOMAIL_ADD_SIGNATURE`. Templates via `ajax/template.php`, project chips via `ajax/projectcontacts.php`, address suggestions in To / Cc / Bcc via `ajax/addresses.php` (jQuery UI autocomplete, multi-address).
+   Signature (`$user->signature`) when `CONVOMAIL_ADD_SIGNATURE`. Templates via `ajax/template.php`, project chips via `ajax/projectcontacts.php`, third party chips via `ajax/thirdpartycontacts.php` (`convomail_thirdparty_contacts()`: the third party's address, then its active contacts, private ones only for their creator; reloaded when `socid` changes, which also resets `contactid`), a `mailto=` link read by `convomail_parse_mailto()` (RFC 6068: to, cc, bcc, subject, body; other fields ignored, control characters taken out of addresses and subject, the body escaped) and, for a new email with recipients and no record, the third party and contact of the first known recipient (`ConvomailMatcher::mapEmails()`, each through `ConvomailTargets::fetchVisible()`), address suggestions in To / Cc / Bcc via `ajax/addresses.php` (jQuery UI autocomplete, multi-address).
 
    **To user(s) / Copy to user(s) / Cached copy to user(s)** (`sendtouser`, `sendtoccuser`, `sendtobccuser`) show when `MAIN_MAIL_ENABLED_USER_DEST_SELECT` is on (Setup > Emails, "Suggest emails of employees"; `"0"` is off, as core reads it). They suggest with `ajax/addresses.php?only=user` (active employees, up to 50, listed on click). On send, `convomail_user_addresses()` refuses any address that isn't an active employee's and adds the users to To, Cc or Bcc, skipping addresses already in an earlier field. With `CONVOMAIL_USERS_AS_ATTENDEES`, the To and Cc users (never Bcc) are passed as `userids` to `ConvomailLogger`, which assigns them to the event after the sender.
 
@@ -398,13 +401,23 @@ The response is JSON `{ok, removed, message, events}`; the JS updates rows and t
 - **Dolibarr 25's AI work, and where this sits.** Core 25 has its own supplier invoice import from a file (`core/upload_page.php`, *Direct import*: `dolDocToText()` with `pdftotext`, `docparsing`, its own broad JSON schema read by `Ai::decodeJsonIntoArray()`, no PrivacyGuard, no value checks). Convomail's reading stays separate because it starts from an email, reads e-invoice data without any AI first, and checks every value; it follows core's conventions (feature code, error wording, request log, redaction switch) so that it can be handed to core later. Core 25's AI assistant can also take tools from modules (`addMcpTools` hook, context `aimcp`, and `addMcpApiBridgeEnrichments` for a module's API endpoints): Convomail registers read-only mailbox tools through `addMcpTools` (MVP, [MCP.md](MCP.md)); the API bridge enrichments are not used yet.
 - **Tests.** `dev/invoices/` (CLI checks of the component, fixtures made with core TCPDF, hostile files; seed emails and suppliers for the panel; `mock_ai.php` and `ai_setup.php` for the AI step without a real provider).
 
+### 6.14 Context panel (off by default)
+Spec, decisions and tests: [CONTEXT-PANEL.md](CONTEXT-PANEL.md).
+1. `ConvomailView::render()` wraps the message in `.cm-split` and adds `contextSlot()`: a resize handle and an empty `aside.cm-context` with `data-url` (`ajax/context.php` + the message's account, folder, uid) and `data-token`. It does this only when `convomail_context_available()` (setup switch `CONVOMAIL_CONTEXT_PANEL`), the user is internal and the item is a mail. It is closed unless `convomail_context_panel($user)`: user param `on`/`off`, else `CONVOMAIL_CONTEXT_PANEL_DEFAULT`.
+2. `js/convomail.js` `loadContext()` fetches the fragment once per message, only while the panel shows. Under 1200 px the panel never takes space: the toolbar button lays it over the message (`cm-context-forced`), for that message only. On a wide screen the toolbar button and × toggle `cm-context-closed` and POST `action=setpanel`. The width is `localStorage` `convomail.layout.ctx`.
+3. `ajax/context.php` gets the usable account, releases the session, then reads only the envelope and threading headers (`envelopes()`, as the Combined Inbox; not marked read again). It then calls `ConvomailContext::collect()`:
+   - **Conversation documents** come from four signals: tracking ids (`…-dolibarr-pro12@…`) in the email's Message-ID, In-Reply-To and References, extended up the thread through `llx_convomail_message.in_reply_to` (10 levels, 50 ids); agenda events of any code with one of those `email_msgid`; refs in the subject (`ConvomailTargets::matches()`); and one hop of `llx_element_element`.
+   - **Third party and project**: the resolver's, then the correspondent's, then the documents', then the sender's domain.
+   - **Open documents**: per `openRules()`, in two `UNION ALL` queries.
+4. `hookCards()` runs hook `convomailContextPanel` (context `convomailcontext`, parameters `msgid, socid, contactid, projectid, records`); modules print cards into `resPrint`.
+
 ## 7. Pages and endpoints
 
 | Path | Method | Parameters | Access | Output |
 |---|---|---|---|---|
 | `mailbox.php` | GET | `accountid, folder, role, search, searchbody, page, limit, refresh, uid, showimages`; Combined Inbox: `view=combined, before, after, pos, search, searchbody, refresh, openaccount, uid, showimages` | `account->read`; account usable by user (Combined Inbox: the user's chosen mailboxes, each usable) | Page |
 | `message.php` | GET / POST | `accountid, folder, uid, showimages, action=log\|confirm_log\|confirm_thirdparty, newthirdparty, socid, projectid, contactids[], copyfiles, addr, addrname, addcontact, firstname, lastname, logit` | same | Page |
-| `compose.php` | GET / POST | `socid, contactid, projectid, origin, originid, replyto, accountid, folder, uid, mode`; POST `action=send, sendto, sendtocc, sendtobcc, subject, message, attachments[], fwdparts[], dbfile[], read_receipt, track_opens` | `message->send`; own account | Page |
+| `compose.php` | GET / POST | `socid, contactid, projectid, origin, originid, replyto, accountid, folder, uid, mode, backtopage` (Cancel and a sent email go back there; a path of this site only. Without it, read once when the form opens: the page of this site it was opened from (`HTTP_REFERER`, same-origin policy; not a page opened with an `action` parameter, which Cancel would run again), else what the page was opened with (the project's Emails tab, the third party's card, the event), else the mailbox; a third party picked later, by the form or the user, never decides. Cancel of a reply goes back to the message); POST `action=send, sendto, sendtocc, sendtobcc, subject, message, attachments[], fwdparts[], dbfile[], read_receipt, track_opens` | `message->send`; own account | Page |
 | `attachment.php` | GET | `accountid, folder, uid, part, inline` | `account->read`; usable account | File (`nosniff`, sandbox CSP; inline only for png/jpeg/gif/webp) |
 | `project_emails.php` | GET | `id` | project read + private-project check + agenda read | Page |
 | `accounts.php` | GET / POST | `accountid, action=create\|add\|edit\|update\|delete\|confirm_delete\|test\|detectsent\|grant\|revoke\|filing_on\|filing_off\|filing_run\|phpimap_on, userid, cansend, backtocard` | `account->admin` (`phpimap_on`: `$user->admin`) | Page |
@@ -416,9 +429,11 @@ The response is JSON `{ok, removed, message, events}`; the JS updates rows and t
 | `ajax/records.php` | GET (token) | `q, types, role=supplier\|customer, write` | `account->read`; internal user; each result through `fetchWritable()` / `fetchVisible()` | JSON |
 | `ajax/folder.php` | POST | `token, accountid, action=create\|rename\|move\|delete, name, newname, parent` (create in a folder; move into a folder, '' = top level, refused into itself or its subfolders) | `account->read`; usable account; `canManage()`. Never Inbox / role folders / the account's Sent folder; delete only empty without subfolders | JSON |
 | `ajax/thread.php` | GET | `accountid, folder, uid`; `body=1, showimages` for one message | `account->read`; usable account | HTML fragment |
+| `ajax/context.php` | GET / POST (token) | GET `accountid, folder, uid`; POST `action=setpanel, show=on\|off` | `account->read`; internal user; `CONVOMAIL_CONTEXT_PANEL`; GET: usable account, each record through `fetchVisible()` | HTML fragment / JSON `{ok}` |
 | `ajax/action.php` | POST + token | `accountid, folder, uids[], action, dest, projectid, socid, contactids` | `account->read`; usable account | JSON |
 | `ajax/template.php` | GET | `id, socid, contactid, projectid` | `message->send`; template public or own | JSON `{subject, body}` |
 | `ajax/projectcontacts.php` | GET | `id` | `message->send` + project read + private-project check | JSON list |
+| `ajax/thirdpartycontacts.php` | GET | `socid` | `message->send` + `ConvomailTargets::fetchVisible('societe')` (module right, sales representative restriction, external users); contacts need `societe->contact->lire` | JSON list |
 | `ajax/addresses.php` | GET | `term` (2+ chars), or `only=user` (employees, empty term allowed) | `message->send`; contacts need `societe->contact->lire`, third parties `societe->lire`, both limited like core lists (`societe_commerciaux` without `client->voir`, private contacts, external users to their company); users need `user->user->lire` (or `MAIN_MAIL_ENABLED_USER_DEST_SELECT` with `only=user`, as core's mail form); recent = the user's own email events, minus their own addresses | JSON list, up to 15 (`only=user`: 50, then a `{kind: more}` entry) |
 | `ajax/debug.php` | GET | `mode` | admin + `CONVOMAIL_DEBUG_MODE` | Text |
 | `ajax/combined.php` | POST + token | `action=markread, maxuid[<account>]` | `account->read`; internal user; the user's Combined Inbox mailboxes | JSON `{ok, marked, errors, message}` |
@@ -445,7 +460,7 @@ The AJAX files define `NOTOKENRENEWAL`, so the page's CSRF token stays valid for
   - `user:+convomail` (Mail accounts, badge `ConvomailAccount::countForUser`);
   - `project:+convomail_emails` (Emails, badge `ConvomailMessage::countForProject`);
   - `email_admin:+convomail`, shown only with the [core patch](../patches/README.md).
-- **Hook contexts:** `elementproperties`, `thirdpartycard`, `contactcard`, `projectcard`, `actioncard`, `usercard`, `toprightmenu`, `aimcp` (`addMcpTools`: the MCP tools of [MCP.md](MCP.md), `ConvomailMcpTools`), `composeemail` (compose page), `convomailmessage` (message page; 1.4.0).
+- **Hook contexts:** `elementproperties`, `thirdpartycard`, `contactcard`, `projectcard`, `actioncard`, `usercard`, `toprightmenu`, `aimcp` (`addMcpTools`: the MCP tools of [MCP.md](MCP.md), `ConvomailMcpTools`), `composeemail` (compose page), `convomailmessage` (message page; 1.4.0), `convomailcontext` (context panel, hook `convomailContextPanel`; 6.14).
 - **Settings** (`llx_const`):
 
   | Name | Default | Effect |
@@ -459,18 +474,24 @@ The AJAX files define `NOTOKENRENEWAL`, so the page's CSRF token stays valid for
   | `CONVOMAIL_ADD_SIGNATURE` | 1 (created on activation) | Insert signature in compose |
   | `CONVOMAIL_READ_REASON` | 1 (created on activation and on upgrade; off is stored as 0, a missing constant means on) | Ask a reason before opening another user's mailbox through a read-all or read-subordinates right |
   | `CONVOMAIL_USERS_AS_ATTENDEES` | 0 (unset) | Users in To user(s) / Copy to user(s) are assigned to the email's event (6.1) |
+  | `CONVOMAIL_MAILTO_LINKS` | 0 (unset) | Email links (`mailto:`) of Dolibarr's pages open compose (`js/convomail-mailto.js`, loaded by `printTopRightMenu` for users with `message->send`; `compose.php?mailto=`); a modifier key keeps the mail app, and the compose page itself is left alone |
   | `CONVOMAIL_READ_RECEIPT_DEFAULT` | 0 | Read receipt box ticked by default |
   | `CONVOMAIL_OPEN_TRACKING` | 0 | Open tracking available |
   | `CONVOMAIL_OPEN_IGNORE_IPS` | empty | *Your networks*: addresses and ranges whose image loads are the team's (6.6) |
   | `CONVOMAIL_OAUTH_GOOGLE_APP`, `CONVOMAIL_OAUTH_MICROSOFT_APP` | empty | Core OAuth app used for each provider; empty = provider not offered |
   | `CONVOMAIL_INVOICE_READ` | 0 (unset) | **Fill from the invoice** on the supplier invoice panel (6.13) |
   | `CONVOMAIL_INVOICE_AI` | 0 (unset) | **Read with AI** for invoice PDFs without e-invoice data, through core's AI module (6.13) |
+  | `CONVOMAIL_CONTEXT_PANEL` | 0 (unset) | Context panel offered to users (6.14) |
+  | `CONVOMAIL_CONTEXT_PANEL_DEFAULT` | 0 (unset) | Context panel shown to users who never chose |
+  | `CONVOMAIL_CONTEXT_AMOUNTS` | 1 (created on activation and on upgrade; off is stored as 0) | Amounts on the context panel's cards |
+  | `CONVOMAIL_CONTEXT_SECTIONS` | empty = all | Context panel sections: `conversation, thirdparty, contact, project, open`; `none` = all unticked |
+  | `CONVOMAIL_CONTEXT_OPEN_LIMIT` | 3 (unset) | Open documents per type in the context panel (0–10) |
   | `CONVOMAIL_DEBUG_MODE` | 0 | Enables `ajax/debug.php`, and records an IMAP protocol trace per user in `<documents>/convomail/temp/imap-trace-<user id>.log` (`?mode=imaptrace`) |
   | `CONVOMAIL_RIGHTS_SPLIT` | 0 | Set to 1 by `migrateReadRights()` (1.4.0) once the read-all right has been distributed to users who had the admin right; before this flag is set, `account->admin` still implies `readall` |
   | `CONVOMAIL_ACTIVATED_AC_EMAIL` | 0 | Set to 1 by `init()` when Convomail activates the AC_EMAIL event type (which is inactive by default in core); `remove()` deactivates it only when this is set |
 
 - **In-memory only, during one send:** `MAIN_MAIL_SENDMODE_CONVOMAIL`, `MAIN_MAIL_SMTP_SERVER_CONVOMAIL`, `_PORT_`, `MAIN_MAIL_SMTPS_ID_`, `_PW_`, `_AUTH_TYPE_`, `MAIN_MAIL_EMAIL_TLS_`, `_STARTTLS_`, `MAIN_MAIL_EMAIL_SMTP_ALLOW_SELF_SIGNED_CONVOMAIL`, `MAIN_MAIL_ADD_INLINE_IMAGES_IF_DATA`. For OAuth accounts also `MAIN_MAIL_SMTPS_OAUTH_SERVICE_CONVOMAIL` and `OAUTH_<TYPE>-convomail<id>_ID/_SECRET/_TENANT/_SCOPE/_URLCALLBACK`. They are never written to `llx_const`.
-- **User params:** `CONVOMAIL_UNREAD_MODE`, `CONVOMAIL_UNREAD_ACCOUNTS`, `CONVOMAIL_UNREAD_PREVIEW` (6.2c), `CONVOMAIL_COMBINED_ACCOUNTS`, `CONVOMAIL_LAST_VIEW` (`combined` while the user is in the Combined Inbox; 6.2d), `CONVOMAIL_LAST_ACCOUNT`, `CONVOMAIL_LAST_FOLDER`, `CONVOMAIL_PAGE_SIZE` (overrides the setup default), `CONVOMAIL_HIDE_CONVERSATION` (1 = the user turned **Show conversation** off; unset = on).
+- **User params:** `CONVOMAIL_UNREAD_MODE`, `CONVOMAIL_UNREAD_ACCOUNTS`, `CONVOMAIL_UNREAD_PREVIEW` (6.2c), `CONVOMAIL_COMBINED_ACCOUNTS`, `CONVOMAIL_LAST_VIEW` (`combined` while the user is in the Combined Inbox; 6.2d), `CONVOMAIL_LAST_ACCOUNT`, `CONVOMAIL_LAST_FOLDER`, `CONVOMAIL_PAGE_SIZE` (overrides the setup default), `CONVOMAIL_HIDE_CONVERSATION` (1 = the user turned **Show conversation** off; unset = on), `CONVOMAIL_CONTEXT_PANEL` (`on` / `off`; unset = the setup default; 6.14).
 - **Session:** `convomail_folders_<accountid>` (folder list, 5 minutes), cleared on account changes and when Archive / Trash are created.
 
 ## 9. Security model

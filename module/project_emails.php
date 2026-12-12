@@ -1,5 +1,6 @@
 <?php
 /* Copyright (C) 2026 DPG Supply
+ * Copyright (C) 2026 Nick Fragoulis
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -122,7 +123,7 @@ foreach ($threads as $t) {
 		print '<span class="cm-thread-actions">'.dol_print_date($e->datep, 'dayhour', 'tzuserrel').' ';
 		print '<a href="'.DOL_URL_ROOT.'/comm/action/card.php?id='.((int) $e->id).'" title="'.dol_escape_htmltag($langs->trans('ConvomailLoggedOpenEvent')).'">'.img_picto('', 'action').'</a> ';
 		if ($user->hasRight('convomail', 'message', 'send') && !empty($e->email_msgid)) {
-			print '<a class="cm-btn" href="'.dol_buildpath('/convomail/compose.php', 1).'?replyto='.((int) $e->id).'">'.img_picto('', 'fa-reply', 'class="pictofixedwidth"').$langs->trans('ConvomailReply').'</a>';
+			print '<a class="button buttongen smallpaddingimp" href="'.dol_buildpath('/convomail/compose.php', 1).'?replyto='.((int) $e->id).'">'.img_picto('', 'fa-reply', 'class="pictofixedwidth"').$langs->trans('ConvomailReply').'</a>';
 		}
 		print '</span></div>';
 		print '<div class="cm-thread-body">'.dolPrintHTML((string) $e->note).'</div>';

@@ -100,6 +100,14 @@ Phases in order of value as last agreed. Re-check the order with the owner befor
 - The last message on opportunity / project cards (hook on `projectcard`).
 - Response-time report per user and per customer.
 
+### Context panel
+v1 built 2026-12-09 (branch `context-panel`, in review). An optional column right of the open message with the records around it:
+- the documents the conversation is about (a reply to a proposal shows that proposal's card)
+- the third party, contact and project at a glance
+- the third party's open documents
+
+Settings: admin switch and default, amounts, sections and per-type limit; a per-user choice that admins can set for a user. Open: whether to show the project's documents too (recommendation in the spec, section 12); card actions and the other later phases. Spec, decisions and tests: [CONTEXT-PANEL.md](CONTEXT-PANEL.md).
+
 ### Core's Send email through the user's mailbox
 Proposed 2026-10-23, not built. Place in the order to be agreed with the owner.
 

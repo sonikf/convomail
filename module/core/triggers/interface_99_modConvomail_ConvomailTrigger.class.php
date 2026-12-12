@@ -49,7 +49,7 @@ class InterfaceConvomailTrigger extends DolibarrTriggers
 		$this->name = preg_replace('/^Interface/i', '', get_class($this));
 		$this->family = 'crm';
 		$this->description = 'Removes Convomail data about deleted agenda events, third parties, contacts, users and user groups';
-		$this->version = '1.4.0';	// the module's version, shown on the Triggers page (UPSTREAM.md 20)
+		$this->version = '1.4.102';	// the module's version, shown on the Triggers page (UPSTREAM.md 20)
 		$this->picto = 'fa-envelope';
 	}
 

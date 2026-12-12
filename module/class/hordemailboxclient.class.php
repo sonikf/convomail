@@ -1716,6 +1716,10 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 			if ($message['in_reply_to'] === '' && preg_match('/^In-Reply-To:[ \t]*<?([^>\s]+)>?/mi', $headertext, $m)) {
 				$message['in_reply_to'] = $m[1];
 			}
+			// Mailing list unsubscribe (RFC 2369, RFC 8058), unfolded
+			foreach (array('list_unsubscribe' => 'List-Unsubscribe', 'list_unsubscribe_post' => 'List-Unsubscribe-Post') as $key => $name) {
+				$message[$key] = preg_match('/^'.$name.':[ \t]*(.*(?:\r?\n[ \t]+.*)*)/mi', $headertext, $m) ? trim((string) preg_replace('/\s+/', ' ', $m[1])) : '';
+			}
 
 			$message['parts'] = array();
 			$structure = $data->getStructure();

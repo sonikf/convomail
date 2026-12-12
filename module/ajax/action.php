@@ -63,6 +63,7 @@ if (!$res) {
 
 dol_include_once('/convomail/class/convomailview.class.php');
 dol_include_once('/convomail/class/convomailcombined.class.php');
+dol_include_once('/convomail/class/convomailunsubscribe.class.php');
 dol_include_once('/convomail/lib/convomail.lib.php');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -88,7 +89,7 @@ if (!$account || $folder === '' || empty($uids)) {
 }
 
 // Organising a shared mailbox's messages needs that level of access (read and file is enough for the rest)
-if (in_array($action, array('flag', 'unflag', 'move', 'archive', 'delete', 'junk', 'notjunk'), true) && !$account->canHandle($user)) {
+if (in_array($action, array('flag', 'unflag', 'move', 'archive', 'delete', 'junk', 'notjunk', 'unsubscribe'), true) && !$account->canHandle($user)) {
 	convomail_json(array('ok' => false, 'error' => $langs->trans('ConvomailAccessCannotHandle')), 403);
 }
 
@@ -158,6 +159,21 @@ switch ($action) {
 		if ($result['ok'] && $dest === ConvomailCombined::FOLDER) {
 			ConvomailCombined::clearCache($user);	// back in an Inbox: the Combined Inbox lists it again
 		}
+		break;
+
+	case 'unsubscribe':
+		// One message; the address is read again from it, never taken from the request
+		$message = count($uids) === 1 ? $client->fetchMessage($folder, $uids[0], false) : false;
+		$ways = is_array($message) ? ConvomailUnsubscribe::parse($message) : null;
+		if (!$ways || !$ways['oneclick']) {
+			convomail_json(array('ok' => false, 'error' => $langs->trans('ConvomailUnsubscribeNone')), 400);
+		}
+		$host = ConvomailUnsubscribe::host($ways['https']);
+		$unsubscribe = new ConvomailUnsubscribe();
+		if ($unsubscribe->oneClick($ways['https']) < 0) {
+			convomail_json(array('ok' => false, 'error' => $langs->trans('ConvomailUnsubscribeFailed', $host)), 502);
+		}
+		$result['message'] = $langs->trans('ConvomailUnsubscribed', $host);
 		break;
 
 	case 'log':

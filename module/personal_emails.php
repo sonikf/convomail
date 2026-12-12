@@ -48,6 +48,7 @@ if (!$res) {
 
 require_once DOL_DOCUMENT_ROOT.'/core/lib/company.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/core/lib/contact.lib.php';
+dol_include_once('/convomail/lib/convomail.lib.php');
 dol_include_once('/convomail/class/convomailtargets.class.php');
 dol_include_once('/convomail/class/convomailgdpr.class.php');
 
@@ -78,7 +79,8 @@ $gdpr = new ConvomailGdpr($db);
  * Actions
  */
 
-if ($action === 'export') {
+// POST only: core checks the token on every POST, not on a GET "export" below CSRF level 3
+if ($action === 'export' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	$zip = $gdpr->export($type, (int) $object->id, $label);
 	if ($zip === '') {
 		setEventMessages($langs->trans('ConvomailGdprExportFailed'), array($gdpr->error), 'errors');
@@ -117,7 +119,7 @@ if ($action === 'confirm_erase' && $confirm === 'yes' && GETPOST('token', 'alpha
 $ids = $gdpr->eventIds($type, (int) $object->id);
 $count = is_array($ids) ? count($ids) : 0;
 
-llxHeader('', $label.' - '.$langs->trans('ConvomailPersonalEmails'), '', '', 0, 0, '', '', '', 'mod-convomail page-personalemails');
+llxHeader(convomail_assets(array('/convomail/css/convomail.css')), $label.' - '.$langs->trans('ConvomailPersonalEmails'), '', '', 0, 0, '', '', '', 'mod-convomail page-personalemails');
 
 $form = new Form($db);
 
@@ -152,12 +154,17 @@ if ($action === 'erase') {
 }
 
 print '<div class="tabsAction">';
-print '<form method="POST" action="'.dol_escape_htmltag($selfurl).'" class="inline-block">';
-print '<input type="hidden" name="token" value="'.newToken().'">';
-print '<input type="hidden" name="action" value="export">';
-print '<button type="submit" class="butAction"'.($count ? '' : ' disabled').'>'.img_picto('', 'fa-file-archive', 'class="pictofixedwidth"').$langs->trans('ConvomailGdprExport').'</button>';
-print '</form>';
-print dolGetButtonAction('', $langs->trans('ConvomailGdprErase'), 'delete', $selfurl.'&action=erase&token='.newToken(), '', $count > 0);
+// Export is a POST (its handler refuses GET): it discloses personal data and writes an audit record
+if ($count > 0) {
+	print '<form method="POST" action="'.dol_escape_htmltag($selfurl).'" class="inline-block">';
+	print '<input type="hidden" name="token" value="'.newToken().'">';
+	print '<input type="hidden" name="action" value="export">';
+	print '<input type="submit" class="butAction" value="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailGdprExport')).'">';
+	print '</form>';
+} else {
+	print dolGetButtonAction($langs->trans('ConvomailGdprNone'), $langs->trans('ConvomailGdprExport'), 'default', '', '', false);
+}
+print dolGetButtonAction($count > 0 ? '' : $langs->trans('ConvomailGdprNone'), $langs->trans('ConvomailGdprErase'), 'delete', $selfurl.'&action=erase&token='.newToken(), '', $count > 0);
 print '</div>';
 
 llxFooter();

@@ -261,24 +261,29 @@ class ConvomailLogger
 	 * @param  bool   $replace   Move the link from the record it is on (the user chose to)
 	 * @param  int    $projectid The record's project, set when the event has none
 	 * @param  ?User  $user      User doing it (the logged-in user when null), for the trigger
-	 * @return int               1 linked, 0 already linked elsewhere (left as it is), <0 error
+	 * @return int               1 linked (or already linked to this record), 0 already linked elsewhere (left as it is), <0 error
 	 */
 	public function linkEvent($eventid, $origin, $originid, $socid = 0, $replace = false, $projectid = 0, $user = null)
 	{
 		$sqlset = array();
 		$where = '';
+		$already = array();	// Values of an event already on this record: the UPDATE changes no row then, as for one linked elsewhere
 		// As ActionComm::create() stores them (facture => invoice...), so the record's event list finds it
 		$map = array('facture' => 'invoice', 'commande' => 'order', 'contrat' => 'contract');
 		$origin = $map[$origin] ?? $origin;
 		if ($origin === 'project') {
 			$sqlset[] = 'fk_project = '.((int) $originid);
 			$where = ' AND (fk_project IS NULL OR fk_project = 0 OR fk_project = '.((int) $originid).')';
+			$already = array('fk_project' => (string) ((int) $originid));
 		} elseif (!in_array($origin, array('societe', 'contact'), true)) {
 			$sqlset[] = 'fk_element = '.((int) $originid);
 			$sqlset[] = "elementtype = '".$this->db->escape($origin)."'";
 			if (!$replace) {
 				$where = ' AND (fk_element IS NULL OR fk_element = 0 OR (fk_element = '.((int) $originid)." AND elementtype = '".$this->db->escape($origin)."'))";
 			}
+			$already = array('fk_element' => (string) ((int) $originid), 'elementtype' => $origin);
+		} elseif ((int) $socid > 0) {
+			$already = array('fk_soc' => (string) ((int) $socid));
 		}
 		// Moved to another record (the user asked): its third party goes with it; otherwise only filled when empty
 		if ((int) $socid > 0) {
@@ -300,6 +305,15 @@ class ConvomailLogger
 		}
 		if ($this->db->affected_rows($resql) <= 0) {
 			$this->db->commit();
+			// MariaDB counts changed rows only: tell a link already in place from one elsewhere; no trigger, nothing changed
+			if (!empty($already)) {
+				$sql = 'SELECT fk_project, fk_element, elementtype, fk_soc FROM '.MAIN_DB_PREFIX.'actioncomm WHERE id = '.((int) $eventid).' AND entity IN ('.getEntity('agenda').')';
+				$resql = $this->db->query($sql);
+				$obj = $resql ? $this->db->fetch_array($resql) : null;
+				if (is_array($obj) && array_intersect_key(array_map('strval', $obj), $already) == $already) {
+					return 1;
+				}
+			}
 			return 0;
 		}
 

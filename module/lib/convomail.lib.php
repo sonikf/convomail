@@ -37,7 +37,7 @@ function convomail_admin_prepare_head()
 	$h = 0;
 	$head = array();
 
-	$tabs = array('settings' => 'Settings', 'tools' => 'ConvomailSetupTabTools', 'tracking' => 'ConvomailSetupTabTracking', 'oauth' => 'ConvomailSetupTabOAuth');
+	$tabs = array('settings' => 'Settings', 'tools' => 'ConvomailSetupTabTools', 'context' => 'ConvomailContextPanel', 'tracking' => 'ConvomailSetupTabTracking', 'oauth' => 'ConvomailSetupTabOAuth');
 	foreach ($tabs as $tab => $label) {
 		$head[$h][0] = dol_buildpath('/convomail/admin/setup.php', 1).($tab !== 'settings' ? '?tab='.$tab : '');
 		$head[$h][1] = $langs->trans($label);
@@ -261,6 +261,43 @@ function convomail_page_size()
 function convomail_show_conversation()
 {
 	return !getDolUserInt('CONVOMAIL_HIDE_CONVERSATION');
+}
+
+/**
+ * Whether the context panel (records around the open email, right of the message) is offered: setup switch
+ *
+ * @return bool
+ */
+function convomail_context_available()
+{
+	return getDolGlobalInt('CONVOMAIL_CONTEXT_PANEL') > 0;
+}
+
+/**
+ * A user's own choice for the context panel
+ *
+ * @param  User|null $tmpuser User, the current user when null
+ * @return string on, off, or '' (the setup default applies)
+ */
+function convomail_context_choice($tmpuser = null)
+{
+	$choice = getDolUserString('CONVOMAIL_CONTEXT_PANEL', '', $tmpuser);
+	return in_array($choice, array('on', 'off'), true) ? $choice : '';
+}
+
+/**
+ * Whether the context panel is open for a user: their choice, else the setup default
+ *
+ * @param  User|null $tmpuser User, the current user when null
+ * @return bool
+ */
+function convomail_context_panel($tmpuser = null)
+{
+	if (!convomail_context_available()) {
+		return false;
+	}
+	$choice = convomail_context_choice($tmpuser);
+	return $choice !== '' ? $choice === 'on' : getDolGlobalInt('CONVOMAIL_CONTEXT_PANEL_DEFAULT') > 0;
 }
 
 /**
@@ -585,6 +622,96 @@ function convomail_project_contacts($db, $projectid)
 		}
 	}
 	return array_values($out);
+}
+
+/**
+ * People to suggest as recipients for a third party: its own address, then its active contacts with an address.
+ * Private contacts only for the user who created them, as in core's contact list.
+ *
+ * @param  DoliDB $db     Database
+ * @param  User   $user   User
+ * @param  int    $socid  Third party id
+ * @return array<int,array{name:string,email:string,role:string}>
+ */
+function convomail_thirdparty_contacts($db, User $user, $socid)
+{
+	global $langs;
+	require_once DOL_DOCUMENT_ROOT.'/societe/class/societe.class.php';
+
+	$out = array();
+	$soc = new Societe($db);
+	if ($socid <= 0 || $soc->fetch($socid) <= 0) {
+		return $out;
+	}
+	if (!empty($soc->email) && isValidEmail($soc->email)) {
+		$out[strtolower($soc->email)] = array('name' => (string) $soc->name, 'email' => (string) $soc->email, 'role' => $langs->transnoentitiesnoconv('ThirdParty'));
+	}
+	if (!$user->hasRight('societe', 'contact', 'lire')) {
+		return array_values($out);
+	}
+	$sql = "SELECT sp.firstname, sp.lastname, sp.email, sp.poste FROM ".$db->prefix()."socpeople as sp";
+	$sql .= " WHERE sp.fk_soc = ".((int) $socid)." AND sp.statut = 1 AND sp.email <> ''";
+	$sql .= " AND sp.entity IN (".getEntity('contact').")";
+	$sql .= " AND (sp.priv = 0 OR sp.fk_user_creat = ".((int) $user->id).")";
+	$sql .= " ORDER BY sp.lastname, sp.firstname";
+	$sql .= $db->plimit(50);
+	$resql = $db->query($sql);
+	if ($resql) {
+		while ($obj = $db->fetch_object($resql)) {
+			$key = strtolower($obj->email);
+			if (!isset($out[$key]) && isValidEmail($obj->email)) {
+				$out[$key] = array('name' => trim($obj->firstname.' '.$obj->lastname), 'email' => (string) $obj->email, 'role' => (string) $obj->poste);
+			}
+		}
+		$db->free($resql);
+	}
+	return array_values($out);
+}
+
+/**
+ * Fields of a mailto: link (RFC 6068): recipients from its address and its to, cc and bcc fields, subject and body.
+ * Any other field (In-Reply-To, a header) is left out, and line breaks are taken out of the subject.
+ *
+ * @param  string $uri mailto: link, as a browser hands it over (percent-encoded)
+ * @return array{to:string,cc:string,bcc:string,subject:string,body:string}|null Null when it names nobody
+ */
+function convomail_parse_mailto($uri)
+{
+	if (!preg_match('/^\s*mailto:([^?#]*)(?:\?([^#]*))?/i', (string) $uri, $m)) {
+		return null;
+	}
+	$fields = array('to' => array(rawurldecode($m[1])), 'cc' => array(), 'bcc' => array(), 'subject' => '', 'body' => '');
+	foreach (explode('&', isset($m[2]) ? $m[2] : '') as $pair) {
+		if ($pair === '') {
+			continue;
+		}
+		$eq = strpos($pair, '=');
+		$key = strtolower($eq === false ? $pair : substr($pair, 0, $eq));
+		$value = $eq === false ? '' : rawurldecode(substr($pair, $eq + 1));
+		if (in_array($key, array('to', 'cc', 'bcc'), true)) {
+			$fields[$key][] = $value;
+		} elseif ($key === 'subject' || $key === 'body') {
+			$fields[$key] = $value;
+		}
+	}
+	$out = array();
+	foreach (array('to', 'cc', 'bcc') as $key) {
+		$list = array();
+		foreach (preg_split('/[,;]/', implode(',', $fields[$key])) as $addr) {
+			// No control characters: an address goes into a header
+			$addr = trim(preg_replace('/[\x00-\x1F\x7F]+/', '', $addr));
+			if ($addr !== '') {
+				$list[] = $addr;
+			}
+		}
+		$out[$key] = implode(', ', $list);
+	}
+	if ($out['to'] === '' && $out['cc'] === '' && $out['bcc'] === '') {
+		return null;
+	}
+	$out['subject'] = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', $fields['subject']));
+	$out['body'] = str_replace("\r\n", "\n", $fields['body']);
+	return $out;
 }
 
 /**
@@ -929,7 +1056,7 @@ function convomail_filing_cell(ConvomailAccount $account, User $user, $formurl, 
 		return $out;
 	}
 	$st = $collector->status($account);
-	$button = function ($action, $label, $help, $primary = false) use ($formurl, $account, $hidden) {
+	$button = function ($action, $label, $help) use ($formurl, $account, $hidden) {
 		$more = '';
 		foreach ($hidden as $name => $value) {
 			$more .= '<input type="hidden" name="'.dol_escape_htmltag($name).'" value="'.dol_escape_htmltag((string) $value).'">';
@@ -937,7 +1064,7 @@ function convomail_filing_cell(ConvomailAccount $account, User $user, $formurl, 
 		return '<form method="POST" action="'.dol_escape_htmltag($formurl)
 			.'" class="inline-block"><input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="'.$action
 			.'"><input type="hidden" name="accountid" value="'.((int) $account->id).'">'.$more
-			.'<button type="submit" class="button smallpaddingimp classfortooltip'.($primary ? '' : ' button-cancel').'" title="'.dol_escape_htmltag($help).'">'.dol_escape_htmltag($label).'</button></form>';
+			.'<button type="submit" class="button smallpaddingimp classfortooltip" title="'.dol_escape_htmltag($help).'">'.dol_escape_htmltag($label).'</button></form>';
 	};
 
 	if (!$st['on']) {
@@ -973,8 +1100,8 @@ function convomail_filing_cell(ConvomailAccount $account, User $user, $formurl, 
 	}
 	if ($account->canManage($user)) {
 		$out .= '<div class="paddingtop">'.($st['on']
-			? $button('filing_run', $langs->trans('ConvomailFilingRunNow'), $langs->transnoentitiesnoconv('ConvomailFilingRunNowHelp'), true).' '.$button('filing_off', $langs->trans('ConvomailFilingTurnOff'), $langs->transnoentitiesnoconv('ConvomailFilingTurnOffHelp'))
-			: $button('filing_on', $langs->trans('ConvomailFilingTurnOn'), $langs->transnoentitiesnoconv('ConvomailFilingTurnOnHelp'), true));
+			? $button('filing_run', $langs->trans('ConvomailFilingRunNow'), $langs->transnoentitiesnoconv('ConvomailFilingRunNowHelp')).' '.$button('filing_off', $langs->trans('ConvomailFilingTurnOff'), $langs->transnoentitiesnoconv('ConvomailFilingTurnOffHelp'))
+			: $button('filing_on', $langs->trans('ConvomailFilingTurnOn'), $langs->transnoentitiesnoconv('ConvomailFilingTurnOnHelp')));
 		if ($user->admin) {
 			foreach ($st['collectors'] as $c) {
 				$out .= ' <a class="classfortooltip" href="'.DOL_URL_ROOT.'/admin/emailcollector_card.php?id='.((int) $c['id']).'" title="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailFilingCollectorCard')).'">'.img_picto('', 'fa-cog').'</a>';
@@ -1121,7 +1248,7 @@ function convomail_read_reason_page($db, $user, $accountid)
 	print '<input type="hidden" name="backtopage" value="'.dol_escape_htmltag($here).'">';
 	print '<table class="border centpercent"><tr><td class="titlefield fieldrequired">'.$langs->trans('ConvomailReadReason').'</td>';
 	print '<td><textarea name="readreason" rows="3" class="quatrevingtpercent" maxlength="250" required minlength="5"></textarea></td></tr></table>';
-	print '<div class="center margintoponly"><input type="submit" class="button button-save" value="'.dol_escape_htmltag($langs->trans('ConvomailReadReasonContinue')).'">';
+	print '<div class="center margintoponly"><input type="submit" class="button button-save disableonsubmit" value="'.dol_escape_htmltag($langs->trans('ConvomailReadReasonContinue')).'">';
 	print ' <a class="button button-cancel" href="'.dol_escape_htmltag(dol_buildpath('/convomail/mailbox.php', 1)).'">'.$langs->trans('Cancel').'</a></div>';
 	print '</form>';
 	llxFooter();

@@ -1,4 +1,5 @@
 /* Copyright (C) 2026 DPG Supply - convomail mailbox
+ * Copyright (C) 2026 Nick Fragoulis
  * Three panes: folders | list | reading pane. Uses Dolibarr theme variables so light and dark themes both work.
  */
 
@@ -32,7 +33,10 @@
 .cm-count { font-size: .85em; font-weight: 600; min-width: 1.6em; text-align: right; }
 .cm-refresh { color: var(--cm-muted) !important; font-size: .9em; padding: 4px 8px; text-decoration: none; }
 
-/* Toolbars */
+/* A POST action in div.tabsAction: core's theme sizes a/span.butAction only, inputs keep line-height normal */
+div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
+
+/* Toolbars: .cm-btn / .cm-iconbtn are for the webmail only, where core has no equivalent; elsewhere core's buttons */
 .cm-toolbar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 1px solid var(--cm-border); background: var(--colorbacktitle1, transparent); }
 .cm-btn { display: inline-flex; align-items: center; gap: 2px; padding: 4px 8px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; font: inherit; text-decoration: none; white-space: nowrap; }
 .cm-btn:hover { background: var(--cm-hover); border-color: var(--cm-border); }
@@ -117,11 +121,11 @@
 .cm-resizing.cm-resizing-row, .cm-resizing.cm-resizing-row * { cursor: row-resize !important; }
 
 /* Reading pane: the message scrolls on its own, the conversation stays below it (height dragged with the row handle) */
-.cm-pane > .cm-view { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
-.cm-pane > .cm-view > .cm-view-main { flex: 1 1 auto; min-height: 60px; overflow-y: auto; }
-.cm-pane > .cm-view.cm-has-conv > .cm-resize-row { display: block; }
-.cm-pane > .cm-view > .cm-conv-slot { flex: 0 0 auto; min-height: 0; overflow-y: auto; }
-.cm-pane > .cm-view.cm-has-conv > .cm-conv-slot { flex-basis: var(--cm-conv-h, 40%); min-height: 60px; }
+.cm-pane > .cm-view, .cm-pane > .cm-split > .cm-view { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+.cm-pane > .cm-view > .cm-view-main, .cm-pane > .cm-split > .cm-view > .cm-view-main { flex: 1 1 auto; min-height: 60px; overflow-y: auto; }
+.cm-pane > .cm-view.cm-has-conv > .cm-resize-row, .cm-pane > .cm-split > .cm-view.cm-has-conv > .cm-resize-row { display: block; }
+.cm-pane > .cm-view > .cm-conv-slot, .cm-pane > .cm-split > .cm-view > .cm-conv-slot { flex: 0 0 auto; min-height: 0; overflow-y: auto; }
+.cm-pane > .cm-view.cm-has-conv > .cm-conv-slot, .cm-pane > .cm-split > .cm-view.cm-has-conv > .cm-conv-slot { flex-basis: var(--cm-conv-h, 40%); min-height: 60px; }
 .cm-pane .cm-conv-slot .cm-conv { border-top: 0; margin-top: 0; padding-top: 0; }
 .cm-pane .cm-conv-slot .cm-conv-title { position: sticky; top: 0; z-index: 1; padding: 8px 0 6px; margin-bottom: 4px; background: var(--colorbackbody, #fff); }
 .cm-pane.loading { opacity: .55; }
@@ -164,6 +168,68 @@
 .cm-pane-empty { margin-top: 15vh; }
 .cm-bigicon { font-size: 3em; opacity: .25; }
 
+/* Context panel: a column right of the message, with its own handle (ConvomailView::contextSlot(), ajax/context.php) */
+.cm-split { display: flex; min-width: 0; }
+.cm-pane > .cm-split { height: 100%; }
+.cm-split > .cm-view { flex: 1 1 auto; min-width: 0; }
+.cm-split > .cm-resize-ctx { flex: 0 0 5px; }
+.cm-context { flex: 0 0 var(--cm-ctx-w, 300px); width: var(--cm-ctx-w, 300px); min-width: 0; overflow-y: auto; background: var(--colorbackbody, #fff); font-size: .92em; }
+.cm-pane > .cm-split > .cm-context { height: 100%; }
+.cm-split > .cm-context-closed { display: none; }
+.cm-split > .cm-context-backdrop { display: none; }
+.cm-context-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; background: var(--colorbackbody, #fff); border-bottom: 1px solid var(--cm-border, #d8d8d8); font-weight: 600; }
+.cm-context-body { padding: 2px 12px 12px; }
+.cm-context.loading .cm-context-body { opacity: .55; }
+.cm-ctx-section { margin-top: 12px; }
+.cm-ctx-title { font-size: .9em; font-weight: 600; color: var(--cm-muted, #777); margin: 0 0 6px; }
+.cm-ctx-card { border: 1px solid var(--cm-border, #d8d8d8); border-radius: 6px; padding: 7px 9px; margin-bottom: 6px; }
+.cm-ctx-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.cm-ctx-ref { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.cm-ctx-lines { margin-top: 3px; }
+.cm-ctx-line { display: flex; justify-content: space-between; gap: 8px; line-height: 1.6; }
+.cm-ctx-k { color: var(--cm-muted, #777); }
+.cm-ctx-v { text-align: right; overflow-wrap: anywhere; }
+.cm-ctx-late { font-weight: 600; }
+.cm-ctx-text { margin: 2px 0; overflow-wrap: anywhere; }
+.cm-ctx-reasons { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.cm-ctx-reason { font-size: .86em; line-height: 1.7; padding: 0 7px; border-radius: 10px; background: var(--cm-selected, #e8eefc); color: var(--cm-accent, #263c5c); }
+.cm-ctx-counts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; }
+.cm-ctx-count { white-space: nowrap; }
+.cm-ctx-others { margin: 4px 0 0; overflow-wrap: anywhere; }
+.cm-ctx-empty { padding: 20px 4px; text-align: center; }
+/* Attach a file of the open email to a card's record: only beside a message the File attachments tool can file from */
+.cm-ctx-attach { display: none; margin-left: 4px; vertical-align: middle; }
+.cm-split:has(.cm-view-main .cm-recordline [data-cm-record="file"]) .cm-ctx-attach { display: inline-block; }
+.cm-ctx-attach.cm-active { background: var(--cm-selected, #e8eefc); }
+.cm-ctx-attachform { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--cm-border, #d8d8d8); }
+.cm-ctx-attachform.loading { opacity: .55; pointer-events: none; }
+.cm-ctx-attachform .cm-ctx-title { margin-bottom: 4px; }
+.cm-ctx-attach-file, .cm-ctx-attach-logit { display: flex; align-items: flex-start; gap: 6px; padding: 3px 0; overflow-wrap: anywhere; }
+.cm-ctx-attach-file input, .cm-ctx-attach-logit input { margin-top: 3px; }
+.cm-ctx-attach-logit { margin-top: 4px; color: var(--cm-muted, #777); }
+.cm-ctx-attach-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.cm-ctx-attach-msgs:empty { display: none; }
+.cm-page .cm-split { align-items: flex-start; }
+.cm-page .cm-resize-ctx { display: none; }
+.cm-page .cm-context { position: sticky; top: 8px; max-height: calc(100vh - 16px); margin-left: 12px; border: 1px solid var(--colortopbordertitle1, #d8d8d8); border-radius: 6px; }
+.cm-page:has(.cm-context:not(.cm-context-closed)) { max-width: 1420px; }
+/* Narrow screens: the panel lies over the message, opened by its button for that message only (js/convomail.js) */
+@media (max-width: 1199px) {
+	.cm-split > .cm-resize-ctx { display: none; }
+	.cm-split > .cm-context { display: none; }
+	/* A sheet over the whole screen, above core's sticky top bar (z-index 1005) and below its jQuery UI dialogs
+	   (1007), as core layers them; insets keep the × clear of the notch in an iOS home-screen app */
+	.cm-split > .cm-context.cm-context-forced,
+	.cm-page .cm-split > .cm-context.cm-context-forced { display: block; position: fixed; top: 0; right: 0; bottom: 0; z-index: 1006; width: min(340px, 92vw); max-height: none; margin: 0; padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) 0; border-radius: 0; box-sizing: border-box; overscroll-behavior: contain; box-shadow: -4px 0 16px rgba(0, 0, 0, .18); }
+	.cm-split > .cm-context.cm-context-forced > .cm-context-head { padding-top: calc(6px + env(safe-area-inset-top, 0px)); }
+	/* Same layer as the panel, before it in the page, so under it; pan-y leaves vertical scrolling to the browser
+	   and horizontal moves to the swipe that closes the panel (js/convomail.js) */
+	.cm-split > .cm-context-backdrop:has(+ .cm-context-forced) { display: block; position: fixed; inset: 0; z-index: 1006; background: rgba(0, 0, 0, .35); }
+	.cm-split > .cm-context.cm-context-forced { touch-action: pan-y; }
+	.cm-split > .cm-context.cm-context-swiping { transition: none; }
+	.cm-split > .cm-context.cm-context-settling { transition: transform .18s ease-out; }
+}
+
 /* Full-page message view */
 .cm-page { max-width: 1100px; }
 .cm-page .cm-view { border: 1px solid var(--colortopbordertitle1, #d8d8d8); border-radius: 6px; }
@@ -203,8 +269,14 @@
 	.cm-folders .convomail-switcher { flex: 1 1 0; min-width: 0; margin: 0; }
 	.cm-folders .cm-account { width: 100% !important; }
 	.cm-compose { flex: 0 0 auto; padding: 6px 14px; }
-	.cm-folderlist { flex: 1 1 100%; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+	/* contain: its folders must not widen the page (Dolibarr's content column grows to its content beside the left menu) */
+	.cm-folderlist { flex: 1 1 100%; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; contain: inline-size; }
 	.cm-folderlist::-webkit-scrollbar { display: none; }
+	/* Faded edges where more folders are (js/convomail.js, bindFolderRow) */
+	.cm-folderlist.cm-more-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+	.cm-folderlist.cm-more-left { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+	.cm-folderlist.cm-more-left.cm-more-right { -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+	.cm-folderlist.cm-grabbing { cursor: grabbing; user-select: none; }
 	.cm-folderlist a.cm-folder, .cm-folderlist.cm-has-tree a.cm-folder { flex: 0 0 auto; gap: 6px; padding: 6px 12px; border: 1px solid var(--cm-border); border-radius: 16px; }
 	.cm-folderlist a.cm-folder.cm-folder-hidden { display: flex !important; }
 	.cm-folder-name { overflow: visible; }
@@ -304,7 +376,7 @@
 
 /* From this email: file attachments, create a record (record.php) */
 .cm-recordline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 16px 6px; font-size: .92em; }
-.cm-recordline .cm-btn.cm-active { background: var(--cm-selected); border-color: var(--cm-accent); color: var(--cm-accent); }
+.cm-recordline .button.cm-active { background: var(--cm-selected); border-color: var(--cm-accent); color: var(--cm-accent); }
 .cm-createmenu { position: relative; display: inline-block; }
 .cm-menu { position: absolute; z-index: 30; left: 0; top: 100%; min-width: 200px; padding: 4px 0; background: var(--colorbackbody, #fff); border-radius: 4px; box-shadow: 0 3px 12px rgba(0, 0, 0, .2); }
 .cm-menu[hidden] { display: none; }
@@ -349,6 +421,11 @@
 .cm-open-no { color: var(--cm-muted); opacity: .7; }
 .cm-open-count { font-size: .8em; font-weight: 600; }
 .cm-openline { margin: 2px 16px 4px; font-size: .92em; }
+/* Dolibarr buttons (class button) in the reading pane's lines: the line's gap spaces them */
+.cm-recordline .button, .cm-unsubline .button, .cm-collectedline .button, .cm-unknownline .button, .cm-projectline .button { margin: 0; }
+/* The other lines are .92em; core's small is .85em of its line */
+.cm-projectline .button.small { font-size: calc(.85em * .92); }
+.cm-collectedline, .cm-unsubline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 16px; font-size: .92em; }
 .cm-rp-msgs:not(:empty) { margin-top: 8px; }
 .cm-rp-msgs .error, .cm-rp-msgs .warning { margin: 4px 0; padding: 4px 8px; }
 .cm-rp-read { margin-top: 8px; }
@@ -404,7 +481,6 @@
 .cm-folderlist a.cm-folder-sub { padding-left: 16px; }
 .cm-row-mailbox { display: inline-block; max-width: 11em; margin-right: 6px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--cm-border); color: var(--cm-muted); font-size: .8em; font-weight: 400; line-height: 1.5; vertical-align: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cm-combined-error { margin: 6px 8px 0; padding: 6px 10px; font-size: .9em; }
-.cm-markall { color: var(--cm-accent); }
 
 /* Message list design (PR 6): list head, date headings, pictures, marks, row buttons, densities, focus mode */
 /* Rows in the text colour, not the link one (the theme's link blue on every row was hard to read, mostly in dark mode) */

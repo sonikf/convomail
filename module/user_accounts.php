@@ -1,5 +1,6 @@
 <?php
 /* Copyright (C) 2026 DPG Supply
+ * Copyright (C) 2026 Nick Fragoulis
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -159,6 +160,16 @@ if ($action == 'save_unread') {
 		setEventMessages($langs->trans('Error'), null, 'errors');
 	}
 	header('Location: '.$_SERVER['PHP_SELF'].'?id='.$object->id.'#cm-unread-settings');
+	exit;
+}
+
+// Context panel beside the open email: the user's own choice, or back to the setup default (an admin may set it for a user)
+if ($action == 'save_context' && !GETPOST('cancel', 'alpha') && convomail_context_available()) {
+	require_once DOL_DOCUMENT_ROOT.'/core/lib/functions2.lib.php';
+	$choice = GETPOST('context_panel', 'aZ09');
+	$result = dol_set_user_param($db, $conf, $object, array('CONVOMAIL_CONTEXT_PANEL' => in_array($choice, array('on', 'off'), true) ? $choice : ''));
+	setEventMessages($langs->trans($result > 0 ? 'SetupSaved' : 'Error'), null, $result > 0 ? 'mesgs' : 'errors');
+	header('Location: '.$_SERVER['PHP_SELF'].'?id='.$object->id.'#cm-context-settings');
 	exit;
 }
 
@@ -343,9 +354,55 @@ if ($action == 'create' || ($action == 'edit' && $account->id > 0)) {
 	print '<span class="opacitymedium">'.$langs->trans('ConvomailCombinedMailboxesHelp').'</span>';
 	print '</td></tr>';
 	print '</table>';
-	print '<div class="center margintoponly"><input type="submit" class="button" value="'.$langs->trans('Save').'"></div>';
+	print '<div class="center margintoponly">'.$form->buttonsSaveCancel('Save', '', array(), true).'</div>';
 	print '</form>';
 	print '</div>';
+
+	// Email links of other sites and apps: the browser's own choice (registerProtocolHandler), so for the user himself only
+	if ((int) $object->id === (int) $user->id && $user->hasRight('convomail', 'message', 'send')) {
+		print '<div id="cm-mailto-handler">';
+		print load_fiche_titre($langs->trans('ConvomailMailtoHandlerTitle'), '', 'fa-at');
+		print '<p>'.$langs->trans('ConvomailMailtoHandlerDesc').'</p>';
+		print '<button type="button" class="button smallpaddingimp" id="cm-mailto-register" data-url="'.dol_escape_htmltag(dol_buildpath('/convomail/compose.php', 1).'?mailto=%s').'">'.$langs->trans('ConvomailMailtoHandlerButton').'</button>';
+		print ' <span id="cm-mailto-result" class="opacitymedium" data-done="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailMailtoHandlerAsked')).'" data-unavailable="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailMailtoHandlerUnavailable')).'"></span>';
+		print '<script nonce="'.getNonce().'">(function () {
+			var btn = document.getElementById("cm-mailto-register"), out = document.getElementById("cm-mailto-result");
+			btn.addEventListener("click", function () {
+				try {
+					navigator.registerProtocolHandler("mailto", btn.getAttribute("data-url"));
+					out.textContent = out.getAttribute("data-done");
+				} catch (e) {
+					out.textContent = out.getAttribute("data-unavailable");
+				}
+			});
+			if (!navigator.registerProtocolHandler || !window.isSecureContext) {
+				btn.disabled = true;
+				out.textContent = out.getAttribute("data-unavailable");
+			}
+		})();</script>';
+		print '</div>';
+	}
+
+	// Context panel beside the open email (offered by the admin in Convomail setup)
+	if (convomail_context_available()) {
+		$choice = convomail_context_choice($object);
+		$default = $langs->trans(getDolGlobalInt('CONVOMAIL_CONTEXT_PANEL_DEFAULT') ? 'ConvomailContextDefaultShown' : 'ConvomailContextDefaultHidden');
+		print '<div id="cm-context-settings">';
+		print load_fiche_titre($langs->trans('ConvomailContextPanel'), '', 'fa-columns');
+		print '<form method="POST" action="'.dol_escape_htmltag($_SERVER['PHP_SELF'].'?id='.$object->id).'">';
+		print '<input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="save_context">';
+		print '<table class="noborder centpercent">';
+		print '<tr class="oddeven"><td class="titlefieldcreate">'.$langs->trans('ConvomailContextPanelShow').'</td><td>';
+		foreach (array('' => $langs->trans('ConvomailContextChoiceDefault', $default), 'on' => $langs->trans('ConvomailContextChoiceOn'), 'off' => $langs->trans('ConvomailContextChoiceOff')) as $value => $label) {
+			print '<label class="marginrightonly nowraponall"><input type="radio" name="context_panel" value="'.$value.'"'.($choice === $value ? ' checked' : '').'> '.$label.'</label> ';
+		}
+		print '<br><span class="opacitymedium">'.$langs->trans('ConvomailContextPanelHelp').'</span>';
+		print '</td></tr>';
+		print '</table>';
+		print '<div class="center margintoponly">'.$form->buttonsSaveCancel('Save', '', array(), true).'</div>';
+		print '</form>';
+		print '</div>';
+	}
 }
 
 llxFooter();

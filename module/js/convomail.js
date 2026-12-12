@@ -146,6 +146,247 @@
 			.catch(function () { /* the conversation is optional */ });
 	}
 
+	/**
+	 * Context panel beside the message (ajax/context.php): loaded once it shows. Wide screens remember the choice for
+	 * the user; narrow ones lay it over the message, for that message only (css/convomail.css).
+	 */
+	function narrowContext() {
+		return window.matchMedia('(max-width: 1199px)').matches;
+	}
+
+	function contextOpen(split) {
+		var panel = qs('aside.cm-context', split);
+		if (!panel) {
+			return false;
+		}
+		return narrowContext() ? panel.classList.contains('cm-context-forced') : !panel.classList.contains('cm-context-closed');
+	}
+
+	function loadContext(root) {
+		qsa('.cm-split', root).forEach(function (split) {
+			var panel = qs('aside.cm-context', split);
+			if (!panel || panel.getAttribute('data-loaded') || !contextOpen(split)) {
+				return;
+			}
+			var body = qs('.cm-context-body', panel);
+			panel.setAttribute('data-loaded', '1');
+			panel.classList.add('loading');
+			fetch(panel.getAttribute('data-url'), { credentials: 'same-origin' })
+				.then(function (r) { return r.ok ? r.text() : Promise.reject(new Error(String(r.status))); })
+				.then(function (html) {
+					if (!panel.isConnected) {
+						return;	// another message was opened meanwhile
+					}
+					panel.classList.remove('loading');
+					body.innerHTML = html;
+				})
+				.catch(function () {
+					panel.classList.remove('loading');
+					panel.removeAttribute('data-loaded');
+					body.textContent = panel.getAttribute('data-error') || '';
+				});
+		});
+	}
+
+	function setContext(split, open) {
+		var panel = qs('aside.cm-context', split);
+		if (!panel) {
+			return;
+		}
+		if (narrowContext()) {
+			panel.classList.toggle('cm-context-forced', open);
+		} else {
+			panel.classList.toggle('cm-context-closed', !open);
+			var handle = qs('.cm-resize-ctx', split);
+			if (handle) {
+				handle.classList.toggle('cm-context-closed', !open);
+			}
+			var fd = new FormData();
+			fd.append('token', panel.getAttribute('data-token'));
+			fd.append('action', 'setpanel');
+			fd.append('show', open ? 'on' : 'off');
+			fetch(panel.getAttribute('data-url').split('?')[0], { method: 'POST', body: fd, credentials: 'same-origin' })
+				.catch(function () { /* the choice is only not remembered */ });
+		}
+		if (open) {
+			loadContext(split.parentNode || split);
+		}
+		qsa('iframe.convomail-body', split).forEach(fit);
+	}
+
+	/*
+	 * Narrow screens: swipe the open panel to the right to close it, as a native side sheet. Only a move that is
+	 * mostly horizontal counts, so scrolling the cards never closes it; a third of its width or a flick closes it,
+	 * anything less springs back.
+	 */
+	var swipe = null;
+	document.addEventListener('pointerdown', function (ev) {
+		var panel = ev.target.closest('aside.cm-context.cm-context-forced');
+		if (!panel || ev.pointerType === 'mouse' || !ev.isPrimary || ev.target.closest('input, select, textarea')) {
+			return;
+		}
+		swipe = { panel: panel, id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: Date.now(), dx: 0, active: false };
+	});
+	document.addEventListener('pointermove', function (ev) {
+		if (!swipe || ev.pointerId !== swipe.id) {
+			return;
+		}
+		var dx = ev.clientX - swipe.x;
+		var dy = ev.clientY - swipe.y;
+		if (!swipe.active) {
+			if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) {
+				swipe = null;	// a scroll
+				return;
+			}
+			if (dx < 10 || dx < Math.abs(dy) * 1.5) {
+				return;
+			}
+			swipe.active = true;
+			swipe.panel.classList.add('cm-context-swiping');
+		}
+		swipe.dx = Math.max(0, dx);
+		swipe.panel.style.transform = 'translateX(' + swipe.dx + 'px)';
+	});
+	function endSwipe(ev) {
+		if (!swipe || ev.pointerId !== swipe.id) {
+			return;
+		}
+		var s = swipe;
+		swipe = null;
+		if (!s.active) {
+			return;
+		}
+		var panel = s.panel;
+		// The finger may lift on a link: that ends the swipe, it is not a tap (browsers that send a click send it at once)
+		var noclick = function (c) { c.preventDefault(); c.stopPropagation(); };
+		document.addEventListener('click', noclick, true);
+		window.setTimeout(function () { document.removeEventListener('click', noclick, true); }, 50);
+		var close = ev.type === 'pointerup' && (s.dx > panel.offsetWidth / 3 || s.dx / Math.max(1, Date.now() - s.t) > 0.5);
+		panel.classList.remove('cm-context-swiping');
+		panel.classList.add('cm-context-settling');
+		panel.style.transform = close ? 'translateX(100%)' : '';
+		window.setTimeout(function () {
+			panel.classList.remove('cm-context-settling');
+			panel.style.transform = '';
+			var split = panel.closest('.cm-split');
+			if (close && split) {
+				setContext(split, false);
+			}
+		}, 180);
+	}
+	document.addEventListener('pointerup', endSwipe);
+	document.addEventListener('pointercancel', endSwipe);
+
+	document.addEventListener('click', function (ev) {
+		var btn = ev.target.closest('[data-cm-context-toggle], [data-cm-context-close]');
+		var split = btn ? btn.closest('.cm-split') : null;
+		if (!split) {
+			return;
+		}
+		ev.preventDefault();
+		setContext(split, btn.hasAttribute('data-cm-context-toggle') ? !contextOpen(split) : false);
+	});
+
+	/*
+	 * Attach button of a context card: files ticked attachments of the open message on that card's record, through
+	 * the "From this email" endpoint (ajax/record.php action=file), which checks the record and every file again
+	 */
+	function closeAttachForm(card) {
+		var form = qs('.cm-ctx-attachform', card);
+		if (form) {
+			form.remove();
+		}
+		var btn = qs('[data-cm-ctx-attach]', card);
+		if (btn) {
+			btn.classList.remove('cm-active');
+		}
+	}
+
+	function openAttachForm(card) {
+		var split = card.closest('.cm-split');
+		var tpl = split ? qs('template.cm-ctx-attach-tpl', split) : null;
+		var atts = split ? qsa('.cm-view-main .cm-attachment[data-cm-part]', split) : [];
+		if (!tpl || !atts.length) {
+			return;
+		}
+		qsa('.cm-ctx-card', split).forEach(closeAttachForm);	// one form at a time
+		var form = tpl.content.firstElementChild.cloneNode(true);
+		var list = qs('.cm-ctx-attach-files', form);
+		// Tick the PDFs (a vendor's invoice), else the only file; the user changes it before attaching
+		var pdfs = atts.filter(function (a) { return /pdf/i.test(a.getAttribute('data-cm-type') || '') || /\.pdf\b/i.test(a.textContent); });
+		atts.forEach(function (a) {
+			var label = document.createElement('label');
+			label.className = 'cm-ctx-attach-file';
+			var box = document.createElement('input');
+			box.type = 'checkbox';
+			box.name = 'parts[]';
+			box.value = a.getAttribute('data-cm-part');
+			box.checked = pdfs.length ? pdfs.indexOf(a) >= 0 : atts.length === 1;
+			label.appendChild(box);
+			var name = document.createElement('span');
+			Array.prototype.forEach.call(a.childNodes, function (n) { name.appendChild(n.cloneNode(true)); });
+			label.appendChild(name);
+			list.appendChild(label);
+		});
+		card.appendChild(form);
+		qs('[data-cm-ctx-attach]', card).classList.add('cm-active');
+		form.scrollIntoView({ block: 'nearest' });
+	}
+
+	function submitAttachForm(form) {
+		var card = form.closest('.cm-ctx-card');
+		var split = card.closest('.cm-split');
+		var line = qs('.cm-view-main .cm-recordline', split);
+		var msgs = qs('.cm-ctx-attach-msgs', form);
+		if (!line || form.classList.contains('loading')) {
+			return;
+		}
+		var fd = new FormData(form);	// none ticked: ajax/record.php answers "Tick at least one file."
+		fd.append('token', line.getAttribute('data-token'));
+		fd.append('action', 'file');
+		fd.append('target', 'other');
+		fd.append('othertype', card.getAttribute('data-cm-file-type'));
+		fd.append('otherid', card.getAttribute('data-cm-file-id'));
+		form.classList.add('loading');
+		fetch(line.getAttribute('data-url'), { method: 'POST', body: fd, credentials: 'same-origin' })
+			.then(function (r) { return r.json(); })
+			.then(function (res) {
+				form.classList.remove('loading');
+				if (!res.ok) {
+					// Translated by ajax/record.php, escaped there, as the "From this email" panel shows them
+					msgs.innerHTML = (res.errors || [res.error || 'Error']).map(function (e) { return '<div class="error">' + e + '</div>'; }).join('');
+					return;
+				}
+				notify(res.message + ((res.notes || []).length ? '<br>' + res.notes.join('<br>') : ''), true);
+				closeAttachForm(card);
+			})
+			.catch(function () {
+				form.classList.remove('loading');
+				notify('Error', false);
+			});
+	}
+
+	document.addEventListener('click', function (ev) {
+		var btn = ev.target.closest('[data-cm-ctx-attach], [data-cm-ctx-attach-cancel]');
+		var card = btn ? btn.closest('.cm-ctx-card') : null;
+		if (!card) {
+			return;
+		}
+		ev.preventDefault();
+		if (btn.hasAttribute('data-cm-ctx-attach-cancel') || qs('.cm-ctx-attachform', card)) {
+			closeAttachForm(card);
+		} else {
+			openAttachForm(card);
+		}
+	});
+
+	document.addEventListener('submit', function (ev) {
+		if (ev.target.classList && ev.target.classList.contains('cm-ctx-attachform')) {
+			ev.preventDefault();
+			submitAttachForm(ev.target);
+		}
+	});
+
 	function openThreadItem(item, showimages) {
 		var body = qs('.cm-conv-body', item);
 		if (!body) {
@@ -686,6 +927,7 @@
 	document.addEventListener('DOMContentLoaded', function () {
 		bindFrames(document);
 		loadThread(document);
+		loadContext(document);
 
 		var switcher = qs('form.convomail-switcher select');
 		if (switcher) {
@@ -856,6 +1098,7 @@
 					pane.scrollTop = 0;
 					bindFrames(pane);
 					loadThread(pane);
+					loadContext(pane);
 					setSelected(key);
 					history.replaceState(null, '', app.getAttribute('data-self') + (combined ? '&openaccount=' + encodeURIComponent(k.acc) : '') + '&uid=' + k.uid);
 				});
@@ -1827,10 +2070,14 @@
 				ev.preventDefault();
 				var action = btn.getAttribute('data-cm-action');
 				var extra = {};
+				if (btn.hasAttribute('data-confirm') && !window.confirm(btn.getAttribute('data-confirm'))) {
+					return;
+				}
 				if (action === 'log') {
 					extra = { projectid: btn.getAttribute('data-projectid'), socid: btn.getAttribute('data-socid'), contactids: btn.getAttribute('data-contactids') || '' };
 				}
-				run(action, action === 'log' ? [currentKey()] : openAndTicked(), extra);
+				// Logging and unsubscribing act on the open message only
+				run(action, (action === 'log' || action === 'unsubscribe') ? [currentKey()] : openAndTicked(), extra);
 				return;
 			}
 			if (ev.target.closest('[data-cm-showimages]')) {
@@ -1938,7 +2185,84 @@
 		if (activeFolder && activeFolder.parentNode.scrollWidth > activeFolder.parentNode.clientWidth) {
 			activeFolder.parentNode.scrollLeft = activeFolder.offsetLeft - activeFolder.parentNode.offsetLeft - 16;
 		}
+		var folderRow = qs('.cm-folderlist', app);
+		if (folderRow) {
+			bindFolderRow(folderRow);
+		}
 	});
+
+	/**
+	 * The folder row of narrow screens: a finger scrolls it natively; the mouse wheel and a mouse drag scroll it too,
+	 * and faded edges show where more folders are
+	 */
+	function bindFolderRow(row) {
+		var start = null;
+		var moved = false;
+		// Only while it is the sideways row (css/convomail.css, phones); a column on wider screens
+		function sideways() {
+			return window.getComputedStyle(row).overflowX === 'auto' && row.scrollWidth > row.clientWidth + 1;
+		}
+		function edges() {
+			var on = sideways();
+			row.classList.toggle('cm-more-left', on && row.scrollLeft > 2);
+			row.classList.toggle('cm-more-right', on && row.scrollLeft + row.clientWidth < row.scrollWidth - 2);
+		}
+		row.addEventListener('scroll', edges, { passive: true });
+		window.addEventListener('resize', edges);
+		edges();
+		row.addEventListener('wheel', function (ev) {
+			if (!sideways() || Math.abs(ev.deltaX) >= Math.abs(ev.deltaY)) {
+				return;
+			}
+			ev.preventDefault();
+			row.scrollLeft += ev.deltaY;
+		}, { passive: false });
+		row.addEventListener('pointerdown', function (ev) {
+			if (ev.pointerType !== 'mouse' || ev.button !== 0 || !sideways()) {
+				return;
+			}
+			start = { x: ev.clientX, y: ev.clientY, left: row.scrollLeft, id: ev.pointerId };
+			moved = false;
+		});
+		row.addEventListener('pointermove', function (ev) {
+			if (!start || ev.pointerId !== start.id) {
+				return;
+			}
+			var dx = ev.clientX - start.x;
+			start.lx = ev.clientX;
+			start.ly = ev.clientY;
+			if (!moved && Math.abs(dx) > 5) {
+				moved = true;
+				row.setPointerCapture(ev.pointerId);
+				row.classList.add('cm-grabbing');
+			}
+			if (moved) {
+				row.scrollLeft = start.left - dx;
+			}
+		});
+		function end() {
+			start = null;
+			row.classList.remove('cm-grabbing');
+		}
+		row.addEventListener('pointerup', end);
+		row.addEventListener('pointercancel', end);
+		// A folder that can be moved is draggable: a sideways drag scrolls the row, one started downwards moves it.
+		// dragstart carries the press position, so the direction comes from the last move before it
+		row.addEventListener('dragstart', function (ev) {
+			if (start && Math.abs((start.lx || start.x) - start.x) >= Math.abs((start.ly || start.y) - start.y)) {
+				ev.preventDefault();
+				ev.stopPropagation();
+			}
+		}, true);
+		// A drag is not a click on the folder it ends on
+		row.addEventListener('click', function (ev) {
+			if (moved) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				moved = false;
+			}
+		}, true);
+	}
 
 	/**
 	 * Resizable mailbox: the folder and list columns (handles between the columns) and the height of the
@@ -1958,7 +2282,7 @@
 			} catch (e) { /* private window: sizes last for this page only */ }
 		}
 		function apply() {
-			[['col1', '--cm-col1', 'px'], ['col2', '--cm-col2', 'px'], ['conv', '--cm-conv-h', '%'], ['listh', '--cm-listh', 'px']].forEach(function (v) {
+			[['col1', '--cm-col1', 'px'], ['col2', '--cm-col2', 'px'], ['conv', '--cm-conv-h', '%'], ['listh', '--cm-listh', 'px'], ['ctx', '--cm-ctx-w', 'px']].forEach(function (v) {
 				if (layout[v[0]]) {
 					app.style.setProperty(v[1], (v[2] === '%' ? layout[v[0]] * 100 : layout[v[0]]) + v[2]);
 				} else {
@@ -1987,6 +2311,21 @@
 				};
 			}
 			var col = handle.getAttribute('data-col');
+			if (col === 'ctx') {
+				// Context panel, right of the message: dragging left makes it wider
+				var panel = handle.nextElementSibling;
+				return {
+					kind: 'col',
+					size: panel ? panel.getBoundingClientRect().width : 300,
+					set: function (w) {
+						var split = handle.parentNode;
+						layout.ctx = Math.round(clamp(w, 220, Math.max(220, Math.min(640, split.clientWidth - 340))));
+					},
+					reset: function () { delete layout.ctx; },
+					sign: -1,
+					keys: { ArrowLeft: 1, ArrowRight: -1 }
+				};
+			}
 			if (col === '2' && app.classList.contains('cm-view-table')) {
 				// Table view: the handle lies between the list and the reading pane under it
 				var list = qs('.cm-list', app);
@@ -2090,6 +2429,9 @@
 			var btn = ev.target.closest('[data-cm-action]');
 			if (btn && btn.tagName !== 'SELECT') {
 				ev.preventDefault();
+				if (btn.hasAttribute('data-confirm') && !window.confirm(btn.getAttribute('data-confirm'))) {
+					return;
+				}
 				send(btn.getAttribute('data-cm-action'), btn.dataset);
 			}
 			if (ev.target.closest('[data-cm-showimages]')) {
@@ -2142,6 +2484,8 @@
 				.then(function (res) {
 					if (!res.ok) {
 						notify(res.error || 'Error', false);
+					} else if (action === 'unsubscribe') {
+						notify(res.message, true);
 					} else if (res.removed && res.removed.length || action === 'unread') {
 						window.location.href = view.getAttribute('data-list');
 					} else {

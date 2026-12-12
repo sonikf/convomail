@@ -1,10 +1,19 @@
 <?php
 /* Copyright (C) 2026 DPG Supply
+ * Copyright (C) 2026 Nick Fragoulis
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 /**
@@ -189,6 +198,49 @@ class ConvomailTargets
 			return null;
 		}
 		return $object;
+	}
+
+	/**
+	 * Tickets and projects created from an email (core's Email Collector stores its Message-ID on them), the ones
+	 * the user may open
+	 *
+	 * @param  string $msgid Message-ID without angle brackets
+	 * @param  User   $user  User
+	 * @return array<int,array{type:string,object:CommonObject}>
+	 */
+	public function createdFromEmail($msgid, User $user)
+	{
+		$msgid = trim((string) $msgid, " <>");
+		if ($msgid === '' || !empty($user->socid)) {
+			return array();
+		}
+		$queries = array(
+			'ticket' => "SELECT rowid FROM ".MAIN_DB_PREFIX."ticket WHERE entity IN (".getEntity('ticket').")",
+			'project' => "SELECT rowid FROM ".MAIN_DB_PREFIX."projet WHERE entity IN (".getEntity('project').")",
+		);
+		$found = array();
+		foreach ($queries as $type => $sql) {
+			if (!isModEnabled(self::types()[$type]['module'])) {
+				continue;
+			}
+			$sql .= " AND email_msgid = '".$this->db->escape($msgid)."'";
+			$sql .= " ORDER BY rowid";
+			$sql .= $this->db->plimit(5);
+			$resql = $this->db->query($sql);
+			if (!$resql || $resql === true) {
+				dol_syslog(__METHOD__.' '.$this->db->lasterror(), LOG_WARNING);
+				continue;
+			}
+			/** @var object{rowid:int|string}|null $obj */
+			while ($obj = $this->db->fetch_object($resql)) {
+				$object = $this->fetchVisible($type, (int) $obj->rowid, $user);
+				if ($object) {
+					$found[] = array('type' => $type, 'object' => $object);
+				}
+			}
+			$this->db->free($resql);
+		}
+		return $found;
 	}
 
 	/**
