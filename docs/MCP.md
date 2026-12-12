@@ -42,6 +42,24 @@ Core registers its own tools first and silently skips a module tool whose name i
 | `convomail_get_email` | One email in full: headers, the whole body as plain text (cut at 20,000 characters, in an untrusted block), and the list of its filed attachments (file name, size, type, `has_text`) | `email_id` |
 | `convomail_get_attachment` | One attachment of an email: file name, size, type, and — for a PDF or a plain-text file (txt/csv/…) — the text read from it (cut at 20,000 characters, in an untrusted block). Images and other binary files return details but no text | `email_id`, `filename` |
 
+### Phase 2: live mailbox, read
+
+| Tool | Does | Main parameters |
+|---|---|---|
+| `convomail_search_mailbox` | One folder of the live mailbox, newest first, filed or not: account_id, folder, uid, date, From/To/Cc, `has_attachments`, `seen`, and `email_id` when the message is already filed. Subjects in an untrusted block | `account_id` (required), `folder` (default INBOX), `query`, `from`, `subject`, `since`, `until`, `search_body` (default false), `limit`, `offset` |
+| `convomail_get_message` | One message from the server: headers, the body as plain text (cut at 20,000 characters, in an untrusted block), and its attachments (`part`, file name, size, type, `has_text`) | `account_id`, `folder`, `uid` |
+| `convomail_get_message_attachment` | One attachment from the server: details, and for a PDF or plain-text file its text (cut at 20,000 characters, PDFs 5 pages, in an untrusted block) | `account_id`, `folder`, `uid`, `part` or `filename` |
+
+Use case that drove it: supplier invoice emails (FlagShip) arrive in a shared billing mailbox and are never filed, and their PDF carries the invoice number and the shipments billed. `convomail_search_mailbox` (`from`, `subject`) then `convomail_get_message_attachment` reads the PDF without filing anything.
+
+Rules specific to these three:
+- Same accounts as the database tools (own and granted shared, enabled ones). `account_id` is required: no search across every mailbox in one call.
+- Read only: `fetchMessage(..., markSeen = false)`, parts fetched with PEEK. Nothing is flagged, moved or filed.
+- One `ConvomailHordeMailboxClient` per call, closed before the answer. The search uses `listMessages()`, so it gets the module's search cache and filters (`ConvomailSearch::compose()`).
+- Header search by default; `search_body` turns on IMAP TEXT search (60 s timeout), which reads every message on servers without a full-text index.
+- Only a part the message's own structure lists (`ConvomailRenderer::attachments()`) is fetched: the model's `part` or `filename` is matched against it, never used as is. Same size cap and refused extensions as filing.
+- Server errors are returned cut at 200 characters and logged.
+
 ### What "email" means in the MVP
 
 Only messages Convomail **sent or filed**: rows of `llx_convomail_message` joined to their `llx_actioncomm` event. That is what Dolibarr already knows about a customer. The tools don't read the live mailbox, so unfiled mail doesn't appear (the tools say so in their answers).
@@ -62,7 +80,7 @@ Attachments are the files that were copied into Dolibarr when the email was file
 
 The concern: Dolibarr often runs on shared hosting with CPU and process limits.
 
-- **No IMAP.** Every tool is SQL on Dolibarr's own tables; attachments are read from the agenda event's own document folder on disk. No tool opens a mail-server connection — the collectors keep doing the mailbox work on their own schedule.
+- **No IMAP in the MVP tools.** The five MVP tools are SQL on Dolibarr's own tables; attachments are read from the agenda event's own document folder on disk. Only the phase 2 tools open a mail-server connection: one per call, header search by default, one folder and one page (≤ 50) at a time.
 - Search matches header columns only (subject, From, To, Cc, third-party name), never the HTML body, and always within a date window (≤ 365 days) and a page (≤ 50).
 - Lookups go through existing indexes (`uk_convomail_message_account_msgid`, `idx_convomail_message_fk_actioncomm`), except replies by `in_reply_to`, which has no index: see open question 4.
 - Bodies are read once per thread, in one query. `convomail_get_email` reads one body and lists one folder; `convomail_get_attachment` reads one file, capped at `CONVOMAIL_FILE_MAX_SIZE` and 20,000 characters of text (PDFs: 5 pages).
@@ -75,7 +93,7 @@ Subjects and bodies are written outside Dolibarr. They go back between random ma
 
 | Phase | Tools | Notes |
 |---|---|---|
-| 2: live mailbox, read | `convomail_mailbox_summary` (unread per account), `convomail_search_mailbox` (live IMAP header search), `convomail_get_message` (unfiled message by account/folder/uid) | Uses `ConvomailMailboxClient` only. Needs hard limits and a per-request connection budget: IMAP is the expensive part |
+| 2: live mailbox, read | Built: `convomail_search_mailbox`, `convomail_get_message`, `convomail_get_message_attachment` (section 4). Still to do: `convomail_mailbox_summary` (unread per account) | Uses `ConvomailMailboxClient` only, one connection per call |
 | 3: write, drafts | `convomail_draft_reply` (saved to the account's Drafts folder or as a note, never sent), `convomail_file_email` (Log to… a third party/project) | Confirmation preview through core's gate where it exists (develop), signed one-time token on 24.0.x, as metamessenger does |
 | 4: send | `convomail_send_reply` | Behind a setup switch, off by default, `canSend()`, exact text approved by a person |
 
