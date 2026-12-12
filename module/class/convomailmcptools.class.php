@@ -817,16 +817,19 @@ class ConvomailMcpTools extends McpTool
 	 */
 	private function filedByMsgid($accountid, array $msgids)
 	{
-		$msgids = array_values(array_unique(array_filter($msgids, 'strlen')));
+		$msgids = array_values(array_unique(array_filter($msgids, function ($v) {
+			return $v !== '';
+		})));
 		$out = array();
 		if (empty($msgids)) {
 			return $out;
 		}
-		$in = implode(',', array_map(function ($v) {
-			return "'".$this->db->escape($v)."'";
-		}, $msgids));
+		$msgidsSql = '';
+		foreach ($msgids as $v) {
+			$msgidsSql .= ($msgidsSql === '' ? '' : ',')."'".$this->db->escape($v)."'";
+		}
 		$sql = "SELECT rowid, msgid FROM ".MAIN_DB_PREFIX."convomail_message";
-		$sql .= " WHERE fk_account = ".((int) $accountid)." AND entity IN (".getEntity('convomailaccount').") AND msgid IN (".$in.")";
+		$sql .= " WHERE fk_account = ".((int) $accountid)." AND entity IN (".getEntity('convomailaccount').") AND msgid IN (".$msgidsSql.")";
 		$res = $this->db->query($sql);
 		while ($res && ($obj = $this->db->fetch_object($res))) {
 			if (!isset($out[(string) $obj->msgid])) {
@@ -865,7 +868,7 @@ class ConvomailMcpTools extends McpTool
 		$err = '';
 		$account = $this->liveAccount($args, $err);
 		$folder = $account ? $this->folderArg($args, $err) : '';
-		if ($err !== '') {
+		if ($err !== '' || $account === null) {
 			return $this->toolError($err);
 		}
 		$limit = max(1, min(self::LIMIT_MAX, (int) ($args['limit'] ?? self::LIMIT_DEFAULT)));
@@ -943,7 +946,7 @@ class ConvomailMcpTools extends McpTool
 		if ($err === '' && $uid <= 0) {
 			$err = 'Give the uid of the message (see convomail_search_mailbox).';
 		}
-		if ($err !== '') {
+		if ($err !== '' || $account === null) {
 			return array('refusal' => $this->toolError($err));
 		}
 		$client = new ConvomailHordeMailboxClient($account);
