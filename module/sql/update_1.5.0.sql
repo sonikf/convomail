@@ -31,3 +31,7 @@ DELETE FROM llx_convomail_account_access WHERE fk_usergroup IS NOT NULL AND fk_u
 
 -- Employee leaving: a personal mailbox blocked on departure is deleted on this date by a scheduled job
 ALTER TABLE llx_convomail_account ADD COLUMN date_delete datetime NULL;
+
+-- Replies are looked up by In-Reply-To within a mailbox (conversations, and the MCP thread walk): asked in the
+-- review of the MCP tools, since the walk scanned the table
+ALTER TABLE llx_convomail_message ADD INDEX idx_convomail_message_account_reply (fk_account, in_reply_to);
