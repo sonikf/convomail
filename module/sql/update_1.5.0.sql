@@ -36,3 +36,7 @@ ALTER TABLE llx_convomail_account ADD COLUMN date_delete datetime NULL;
 -- llx_convomail_scheduled.sql and llx_convomail_scheduled.key.sql, which also run on upgrade)
 -- Tables created by an earlier 1.5.0 dev build lack this column (ignored where it exists)
 ALTER TABLE llx_convomail_scheduled ADD COLUMN notified SMALLINT NOT NULL DEFAULT 0;
+
+-- Replies are looked up by In-Reply-To within a mailbox (conversations, and the MCP thread walk): asked in the
+-- review of the MCP tools, since the walk scanned the table
+ALTER TABLE llx_convomail_message ADD INDEX idx_convomail_message_account_reply (fk_account, in_reply_to);
