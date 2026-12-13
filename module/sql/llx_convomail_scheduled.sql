@@ -14,7 +14,8 @@
 --
 -- Emails to send later (Send later on the compose page). The email itself waits in the Drafts folder of its account
 -- (draft_folder, draft_uid, draft_msgid); the scheduled job ConvomailScheduler::runDue() sends it at date_send as
--- fk_user, logs it and deletes the draft. status: 0 waiting, 2 sending, 1 sent, -1 failed (error), 9 cancelled.
+-- fk_user, logs it and deletes the draft. status: 0 waiting, 2 sending, 1 sent, -1 failed (error), 9 cancelled. A run that
+-- dies while sending marks the email failed, never sends it again (docs/SEND-LATER.md).
 
 CREATE TABLE llx_convomail_scheduled(
     rowid           INTEGER       AUTO_INCREMENT PRIMARY KEY,
@@ -29,6 +30,7 @@ CREATE TABLE llx_convomail_scheduled(
     date_send       DATETIME      NOT NULL,
     status          SMALLINT      NOT NULL DEFAULT 0,
     error           TEXT,
+    notified        SMALLINT      NOT NULL DEFAULT 0,   -- 1 once the user was shown it was not sent
     fk_actioncomm   INTEGER,                            -- the event of the sent email
     date_creation   DATETIME      NOT NULL,
     tms             TIMESTAMP

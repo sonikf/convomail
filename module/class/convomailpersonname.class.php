@@ -251,7 +251,9 @@ class ConvomailPersonName
 			return null;
 		}
 
-		$lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) $text)), 'strlen'));
+		$lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) $text)), static function ($s) {
+			return $s !== '';
+		}));
 		$lines = array_reverse(array_slice($lines, -self::SIGNATURE_LINES));
 		foreach ($lines as $line) {
 			// "Νίκος Παπαδόπουλος | Πωλήσεις", "Νίκος Παπαδόπουλος - Λογιστήριο": the name is the first part
@@ -327,7 +329,9 @@ class ConvomailPersonName
 	private static function splitWords(array $words, array $keys, $local, array $refs, $nref)
 	{
 		if (count($words) === 2) {
-			$parts = array_values(array_filter(array_map(array('ConvomailPersonName', 'key'), preg_split('/[._\-0-9]+/', (string) $local)), 'strlen'));
+			$parts = array_values(array_filter(array_map(array('ConvomailPersonName', 'key'), preg_split('/[._\-0-9]+/', (string) $local)), static function ($s) {
+				return $s !== '';
+			}));
 			$whole = self::key($local);
 			list($a, $b) = $keys;
 			$swap = null;
@@ -411,7 +415,9 @@ class ConvomailPersonName
 	 */
 	public static function companyFromSignature($text)
 	{
-		$lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) $text)), 'strlen'));
+		$lines = array_values(array_filter(array_map('trim', preg_split('/\r?\n/', (string) $text)), static function ($s) {
+			return $s !== '';
+		}));
 		$lines = array_reverse(array_slice($lines, -self::SIGNATURE_LINES));
 		foreach ($lines as $line) {
 			$line = trim((string) preg_split('/\s+[|\-–—•·]\s+|\t/u', $line)[0]);

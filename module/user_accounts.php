@@ -320,14 +320,24 @@ if ($action == 'create' || ($action == 'edit' && $account->id > 0)) {
 	// Send later: the user's own emails waiting in Drafts for their time, and those that could not be sent
 	if ((int) $object->id === (int) $user->id) {
 		dol_include_once('/convomail/class/convomailscheduler.class.php');
-		$scheduled = (new ConvomailScheduler($db))->listForUser($user);
+		$scheduler = new ConvomailScheduler($db);
+		$scheduled = $scheduler->listForUser($user);
 		if ($scheduled) {
 			print '<div id="cm-scheduled">';
 			print load_fiche_titre($langs->trans('ConvomailScheduledTitle'), '', 'fa-clock');
+			// Emails still waiting while nothing will send them (jobs turned off, or the server stopped running them)
+			$jobstate = $scheduler->jobState();
+			$waiting = array_filter($scheduled, static function ($r) {
+				return (int) $r->status === ConvomailScheduler::STATUS_WAITING;
+			});
+			if (!$jobstate['ok'] && $waiting) {
+				print '<div class="warning">'.$langs->trans('ConvomailScheduledStuck').' '.$langs->trans($jobstate['reason']).'</div>';
+			}
 			print '<div class="div-table-responsive-no-min"><table class="noborder centpercent">';
 			print '<tr class="liste_titre"><td>'.$langs->trans('ConvomailSendLaterAt').'</td><td>'.$langs->trans('MailFrom').'</td><td>'.$langs->trans('MailTopic').'</td><td>'.$langs->trans('MailTo').'</td><td>'.$langs->trans('Status').'</td><td></td></tr>';
 			foreach ($scheduled as $row) {
 				$failed = ((int) $row->status === ConvomailScheduler::STATUS_FAILED);
+				$late = $scheduler->isLate($row);
 				$draftlink = dol_buildpath('/convomail/compose.php', 1).'?'.http_build_query(array('mode' => 'draft', 'accountid' => (int) $row->fk_account, 'srcaccountid' => (int) $row->fk_account, 'folder' => $row->draft_folder, 'uid' => (int) $row->draft_uid));
 				print '<tr class="oddeven">';
 				print '<td class="nowraponall">'.dol_print_date($row->date_send, 'dayhour', 'tzuserrel').'</td>';
@@ -335,7 +345,8 @@ if ($action == 'create' || ($action == 'edit' && $account->id > 0)) {
 				print '<td>'.dol_escape_htmltag($row->subject).'</td>';
 				print '<td class="tdoverflowmax300" title="'.dol_escape_htmltag($row->recipients).'">'.dol_escape_htmltag($row->recipients).'</td>';
 				print '<td>'.($failed ? '<span class="error" title="'.dol_escape_htmltag((string) $row->error).'">'.$langs->trans('ConvomailScheduledFailed').'</span><div class="small opacitymedium">'.dol_escape_htmltag(dol_trunc((string) $row->error, 120)).'</div>'
-					: $langs->trans((int) $row->status === ConvomailScheduler::STATUS_SENDING ? 'ConvomailScheduledSending' : 'ConvomailScheduledWaiting')).'</td>';
+					: ($late ? '<span class="warning" title="'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailScheduledLateHelp')).'">'.$langs->trans('ConvomailScheduledLate').'</span>'
+					: $langs->trans((int) $row->status === ConvomailScheduler::STATUS_SENDING ? 'ConvomailScheduledSending' : 'ConvomailScheduledWaiting'))).'</td>';
 				print '<td class="right nowraponall">';
 				print '<a class="editfielda marginrightonly" href="'.dol_escape_htmltag($draftlink).'" title="'.dol_escape_htmltag($langs->trans('ConvomailScheduledOpenHelp')).'">'.img_edit().'</a>';
 				if ((int) $row->status !== ConvomailScheduler::STATUS_SENDING) {

@@ -214,9 +214,9 @@ dol_include_once('/convomail/class/convomailscheduler.class.php');
 $scheduler = new ConvomailScheduler($db);
 $unscheduled = null;
 if ($action == '' && $mode === 'draft' && $srcmessage) {
-	$unscheduled = $scheduler->forDraft($draftaccountid, $draftfolder, $draftuid);
+	$unscheduled = $scheduler->forDraft($user, $draftaccountid, $draftfolder, $draftuid);
 	if ($unscheduled) {
-		$scheduler->cancelForDraft($draftaccountid, $draftfolder, $draftuid);
+		$scheduler->cancelForDraft($user, $draftaccountid, $draftfolder, $draftuid);
 	}
 }
 
@@ -577,6 +577,12 @@ if (in_array($action, array('send', 'sendlater', 'savedraft'), true)) {
 			setEventMessages($langs->trans('ConvomailSendLaterBadTime'), null, 'errors');
 			$error++;
 		}
+		// Nothing would send it: refused rather than left waiting with nobody told
+		$jobstate = $scheduler->jobState();
+		if (!$jobstate['ok']) {
+			setEventMessages($langs->trans('ConvomailSendLaterUnavailable').' '.$langs->trans($jobstate['reason']), null, 'errors');
+			$error++;
+		}
 	}
 	$linkedcount = 0;	// files picked from Dolibarr sent as share links
 	$subject = is_string($subject) ? $subject : '';
@@ -738,8 +744,10 @@ if (in_array($action, array('send', 'sendlater', 'savedraft'), true)) {
 			'context' => $context,
 		));
 		$replace = convomail_draft_target($db, $user, $draftaccountid, $draftfolder, $draftuid);
-		// The draft replaced is no longer the email that was scheduled
-		$scheduler->cancelForDraft($draftaccountid, $draftfolder, $draftuid);
+		// The draft replaced is no longer the email that was scheduled (only a draft this user may replace)
+		if ($replace) {
+			$scheduler->cancelForDraft($user, (int) $replace[0]->id, $replace[1], $replace[2]);
+		}
 		$stored = ($raw !== '') ? $transport->store($account, $raw, $replace) : null;
 		if (is_dir($upload_dir_tmp)) {
 			dol_delete_dir_recursive($upload_dir_tmp);
@@ -855,8 +863,8 @@ if (in_array($action, array('send', 'sendlater', 'savedraft'), true)) {
 			}
 			// Sent: the draft it came from is no longer needed
 			$sentdraft = convomail_draft_target($db, $user, $draftaccountid, $draftfolder, $draftuid);
-			$scheduler->cancelForDraft($draftaccountid, $draftfolder, $draftuid);
 			if ($sentdraft) {
+				$scheduler->cancelForDraft($user, (int) $sentdraft[0]->id, $sentdraft[1], $sentdraft[2]);
 				ConvomailTransport::deleteDraft($sentdraft[0], $sentdraft[1], $sentdraft[2]);
 			}
 
@@ -901,6 +909,7 @@ if (in_array($action, array('send', 'sendlater', 'savedraft'), true)) {
 $form = new Form($db);
 $formproject = new FormProjets($db);
 
+convomail_scheduled_notices($db, $user);
 llxHeader(convomail_assets(array('/convomail/css/convomail.css'), array('/convomail/js/convomail-compose.js')), $langs->trans('ComposeEmail'), '', '', 0, 0, '', '', '', 'mod-convomail page-compose');
 
 // The title says what the page was opened for: a draft to finish, a new email from a template, a reply
@@ -1181,7 +1190,11 @@ print '<a class="dropdown-toggle butAction" data-toggle="dropdown" title="'.dol_
 // butAction anchors, not dropdown-items: core's grouped buttons (Create on an order) render their entries the
 // same way, and the theme's .dropdown-content .butAction rules give them the full-size look and hover
 print '<div class="dropdown-content">';
-print '<a class="butAction" href="#" data-cmlater="1" title="'.dol_escape_htmltag($langs->trans('ConvomailSendLaterHelp')).'">'.$langs->trans('ConvomailSendLater').'</a>';
+// Send later only where Dolibarr's scheduled jobs will send it (ConvomailScheduler::jobState())
+$sendlaterok = $scheduler->jobState()['ok'];
+if ($sendlaterok) {
+	print '<a class="butAction" href="#" data-cmlater="1" title="'.dol_escape_htmltag($langs->trans('ConvomailSendLaterHelp')).'">'.$langs->trans('ConvomailSendLater').'</a>';
+}
 print '<a class="butAction" href="#" data-cmsave="draft" title="'.dol_escape_htmltag($langs->trans('ConvomailSaveDraftHelp')).'">'.$langs->trans('ConvomailSaveDraft').'</a>';
 print '<a class="butAction" href="#" data-cmsave="template" title="'.dol_escape_htmltag($langs->trans('ConvomailSaveTemplateHelp')).'">'.$langs->trans('ConvomailSaveTemplate').'</a>';
 print '</div>';
@@ -1198,17 +1211,19 @@ print '<div id="cm-sendchecks" hidden data-undo="'.convomail_undo_seconds().'" d
 print ' data-visiblemax="'.convomail_visible_recipients_max().'" data-intro="'.dol_escape_htmltag($intro).'" data-texts="'.dol_escape_htmltag(json_encode($checktexts)).'"></div>';
 // Send later: a date and time in the user's time zone (tomorrow 08:00 to start with); the email waits in Drafts
 $openlater = ($action === 'retry' && GETPOST('sendlater', 'alpha') !== '');	// back with an error: still open
-print '<div id="cm-sendlater" class="cm-sendlater"'.($openlater ? '' : ' hidden').'>';
-print '<label for="cm-sendat">'.$langs->trans('ConvomailSendLaterAt').'</label> ';
-$sendatvalue = GETPOST('sendat', 'alphanohtml');
-if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $sendatvalue)) {
-	$sendatvalue = dol_print_date(dol_now() + 86400, '%Y-%m-%d', 'tzuserrel').'T08:00';
+if ($sendlaterok) {
+	print '<div id="cm-sendlater" class="cm-sendlater"'.($openlater ? '' : ' hidden').'>';
+	print '<label for="cm-sendat">'.$langs->trans('ConvomailSendLaterAt').'</label> ';
+	$sendatvalue = GETPOST('sendat', 'alphanohtml');
+	if (!preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $sendatvalue)) {
+		$sendatvalue = dol_print_date(dol_now() + 86400, '%Y-%m-%d', 'tzuserrel').'T08:00';
+	}
+	print '<input type="datetime-local" id="cm-sendat" name="sendat"'.($openlater ? '' : ' disabled').' value="'.dol_escape_htmltag($sendatvalue).'" min="'.dol_escape_htmltag(dol_print_date(dol_now() + 120, '%Y-%m-%dT%H:%M', 'tzuserrel')).'"> ';
+	print '<input type="submit" class="butAction" name="sendlater" value="'.dol_escape_htmltag($langs->trans('ConvomailSendLaterButton')).'"> ';
+	print '<a href="#" class="cm-sendlater-close">'.$langs->trans('Cancel').'</a>';
+	print '<div class="opacitymedium small">'.$langs->trans('ConvomailSendLaterNote').'</div>';
+	print '</div>';
 }
-print '<input type="datetime-local" id="cm-sendat" name="sendat"'.($openlater ? '' : ' disabled').' value="'.dol_escape_htmltag($sendatvalue).'" min="'.dol_escape_htmltag(dol_print_date(dol_now() + 120, '%Y-%m-%dT%H:%M', 'tzuserrel')).'"> ';
-print '<input type="submit" class="butAction" name="sendlater" value="'.dol_escape_htmltag($langs->trans('ConvomailSendLaterButton')).'"> ';
-print '<a href="#" class="cm-sendlater-close">'.$langs->trans('Cancel').'</a>';
-print '<div class="opacitymedium small">'.$langs->trans('ConvomailSendLaterNote').'</div>';
-print '</div>';
 print '</div>';
 print '</form>';
 

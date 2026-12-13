@@ -34,3 +34,5 @@ ALTER TABLE llx_convomail_account ADD COLUMN date_delete datetime NULL;
 
 -- Send later: emails waiting in Drafts to be sent at a given time (the table and its keys are in
 -- llx_convomail_scheduled.sql and llx_convomail_scheduled.key.sql, which also run on upgrade)
+-- Tables created by an earlier 1.5.0 dev build lack this column (ignored where it exists)
+ALTER TABLE llx_convomail_scheduled ADD COLUMN notified SMALLINT NOT NULL DEFAULT 0;

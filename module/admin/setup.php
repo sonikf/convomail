@@ -350,6 +350,12 @@ if ($tab === 'settings') {
 	print convomail_setup_row($langs->trans('ConvomailUndoSetting'), $langs->trans('ConvomailUndoSettingDesc'), $form->selectarray('CONVOMAIL_UNDO_SEND', $undo, convomail_undo_seconds(), 0, 0, 0, '', 0, 0, 0, '', 'minwidth150'));
 	// Off stores 0 instead of deleting the constant: a missing one means on
 	print convomail_setup_row($langs->trans('ConvomailCheckAttachmentSetting'), $langs->trans('ConvomailCheckAttachmentSettingDesc'), ajax_constantonoff('CONVOMAIL_CHECK_ATTACHMENT', array(), null, 0, 0, 0, 2, 0, 1));
+	// Send later: offered only while Dolibarr's scheduled jobs will send it; say why when not
+	dol_include_once('/convomail/class/convomailscheduler.class.php');
+	$jobstate = (new ConvomailScheduler($db))->jobState();
+	$laterstate = $jobstate['ok'] ? $langs->trans('ConvomailSendLaterAvailable', (int) round($jobstate['interval'] / 60))
+		: '<span class="warning">'.$langs->trans('ConvomailSendLaterUnavailable').' '.$langs->trans($jobstate['reason']).'</span>';
+	print convomail_setup_row($langs->trans('ConvomailSendLaterSetting'), $langs->trans('ConvomailSendLaterSettingDesc'), $laterstate);
 	$visible = array();
 	foreach (convomail_visible_recipients_choices() as $n) {
 		$visible[$n] = $n ? $langs->trans('ConvomailVisibleAbove', $n) : $langs->trans('ConvomailVisibleNever');

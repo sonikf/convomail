@@ -51,14 +51,29 @@ class ConvomailScheduler
 	/** Emails sent per run of the scheduled job: the rest wait for the next run */
 	const MAX_PER_RUN = 20;
 
-	/** An email marked sending for longer than this (a run that died) is tried again */
+	/** An email marked sending for longer than this belongs to a run that died: it is marked not sent, never retried */
 	const STALE_SECONDS = 900;
+
+	/** Slack after the job's interval before it counts as not running (servers often run Dolibarr's jobs hourly) */
+	const LATE_SECONDS = 3600;
+
+	/** Label of the scheduled job (modConvomail) */
+	const JOB_LABEL = 'ConvomailCronSendScheduled';
+
+	/** @var array{ok:bool,reason:string,interval:int}|null jobState() of this request */
+	private static $jobState = null;
 
 	/** @var DoliDB */
 	public $db;
 
 	/** @var string Error */
 	public $error = '';
+
+	/** @var string[] Errors (core's scheduled jobs read them when a run fails) */
+	public $errors = array();
+
+	/** @var int Entity of the scheduled job (core sets it before a run) */
+	public $entity;
 
 	/** @var string Output of the scheduled job */
 	public $output = '';
@@ -98,20 +113,21 @@ class ConvomailScheduler
 	}
 
 	/**
-	 * The waiting schedule of a draft
+	 * The user's waiting schedule of a draft
 	 *
+	 * @param  User   $user      User who scheduled it
 	 * @param  int    $accountid Account
 	 * @param  string $folder    Folder
 	 * @param  int    $uid       UID
 	 * @return ?object           Row (rowid, date_send as timestamp)
 	 */
-	public function forDraft($accountid, $folder, $uid)
+	public function forDraft(User $user, $accountid, $folder, $uid)
 	{
 		if ($accountid <= 0 || $uid <= 0 || $folder === '') {
 			return null;
 		}
 		$sql = 'SELECT rowid, date_send FROM '.$this->db->prefix().'convomail_scheduled';
-		$sql .= ' WHERE fk_account = '.((int) $accountid).' AND draft_uid = '.((int) $uid)." AND draft_folder = '".$this->db->escape($folder)."'";
+		$sql .= ' WHERE fk_user = '.((int) $user->id).' AND fk_account = '.((int) $accountid).' AND draft_uid = '.((int) $uid)." AND draft_folder = '".$this->db->escape($folder)."'";
 		$sql .= ' AND status = '.self::STATUS_WAITING.$this->db->plimit(1);
 		$resql = $this->db->query($sql);
 		$obj = $resql ? $this->db->fetch_object($resql) : null;
@@ -123,20 +139,22 @@ class ConvomailScheduler
 	}
 
 	/**
-	 * Cancel the waiting schedule of a draft (it was opened, saved again or sent from the compose page)
+	 * Cancel the user's waiting schedule of a draft (it was opened, saved again or sent from the compose page). Only the
+	 * user's own: the account, folder and uid come from the form.
 	 *
+	 * @param  User   $user      User who scheduled it
 	 * @param  int    $accountid Account
 	 * @param  string $folder    Folder
 	 * @param  int    $uid       UID
 	 * @return int               Schedules cancelled
 	 */
-	public function cancelForDraft($accountid, $folder, $uid)
+	public function cancelForDraft(User $user, $accountid, $folder, $uid)
 	{
 		if ($accountid <= 0 || $uid <= 0 || $folder === '') {
 			return 0;
 		}
 		$sql = 'UPDATE '.$this->db->prefix().'convomail_scheduled SET tms = \''.$this->db->idate(dol_now()).'\', status = '.self::STATUS_CANCELLED;
-		$sql .= ' WHERE fk_account = '.((int) $accountid).' AND draft_uid = '.((int) $uid)." AND draft_folder = '".$this->db->escape($folder)."'";
+		$sql .= ' WHERE fk_user = '.((int) $user->id).' AND fk_account = '.((int) $accountid).' AND draft_uid = '.((int) $uid)." AND draft_folder = '".$this->db->escape($folder)."'";
 		$sql .= ' AND status = '.self::STATUS_WAITING;
 		$resql = $this->db->query($sql);
 		return $resql ? (int) $this->db->affected_rows($resql) : 0;
@@ -180,22 +198,103 @@ class ConvomailScheduler
 	}
 
 	/**
+	 * Whether scheduled emails can go: the Scheduled jobs module is on, this module's job is enabled, and the server
+	 * runs Dolibarr's jobs (the job ran, or was created, within its interval plus LATE_SECONDS). Send later is offered
+	 * only then, so an email can't wait forever with nobody told.
+	 *
+	 * @return array{ok:bool,reason:string,interval:int} reason: lang key of why not; interval: the job's, in seconds
+	 */
+	public function jobState()
+	{
+		global $conf;
+
+		if (self::$jobState !== null) {
+			return self::$jobState;
+		}
+		$state = array('ok' => false, 'reason' => 'ConvomailSendLaterNoCron', 'interval' => 0);
+		if (isModEnabled('cron')) {
+			$state['reason'] = 'ConvomailSendLaterJobOff';
+			$sql = 'SELECT status, frequency, unitfrequency, datelastrun, datec FROM '.$this->db->prefix().'cronjob';
+			$sql .= " WHERE label = '".$this->db->escape(self::JOB_LABEL)."' AND entity IN (0, ".((int) $conf->entity).')';
+			$sql .= ' ORDER BY status DESC'.$this->db->plimit(1);
+			$resql = $this->db->query($sql);
+			$obj = $resql ? $this->db->fetch_object($resql) : null;
+			if ($obj && (int) $obj->status === 1) {
+				$state['interval'] = max(60, (int) $obj->frequency * (int) $obj->unitfrequency);
+				$last = $this->db->jdate($obj->datelastrun ?: $obj->datec);
+				if ($last && dol_now() - (int) $last <= $state['interval'] + self::LATE_SECONDS) {
+					$state['ok'] = true;
+					$state['reason'] = '';
+				} else {
+					$state['reason'] = 'ConvomailSendLaterNotRunning';
+				}
+			}
+		}
+		self::$jobState = $state;
+		return $state;
+	}
+
+	/**
+	 * Whether a waiting email is overdue: past its time by more than the job's interval plus LATE_SECONDS
+	 *
+	 * @param  object $row Row of listForUser()
+	 * @return bool
+	 */
+	public function isLate($row)
+	{
+		$state = $this->jobState();
+		return (int) $row->status === self::STATUS_WAITING && dol_now() - (int) $row->date_send > max($state['interval'], 300) + self::LATE_SECONDS;
+	}
+
+	/**
+	 * The user's emails that were not sent and that they have not been told about yet; they are then marked told.
+	 * Shown once on the pages the user works in (convomail_scheduled_notices()); the Mail accounts tab keeps
+	 * listing them until removed.
+	 *
+	 * @param  User $user User
+	 * @return array<int,object> Rows (rowid, subject, error)
+	 */
+	public function takeUnnotified(User $user)
+	{
+		$out = array();
+		$sql = 'SELECT rowid, subject, error FROM '.$this->db->prefix().'convomail_scheduled';
+		$sql .= ' WHERE fk_user = '.((int) $user->id).' AND status = '.self::STATUS_FAILED.' AND notified = 0';
+		$sql .= ' ORDER BY date_send ASC'.$this->db->plimit(20);
+		$resql = $this->db->query($sql);
+		$ids = array();
+		while ($resql && ($obj = $this->db->fetch_object($resql))) {
+			$out[] = $obj;
+			$ids[] = (int) $obj->rowid;
+		}
+		if ($ids) {
+			$this->db->query('UPDATE '.$this->db->prefix().'convomail_scheduled SET notified = 1 WHERE rowid IN ('.$this->db->sanitize(implode(',', $ids)).')');
+		}
+		return $out;
+	}
+
+	/**
 	 * Scheduled job: send the emails whose time has come
 	 *
 	 * @return int 0 if OK, <0 if some failed (see $this->output)
 	 */
 	public function runDue()
 	{
-		global $langs;
+		global $conf, $langs;
 
 		$langs->loadLangs(array('main', 'mails', 'convomail@convomail'));
 		$now = dol_now();
-		// A run that died while sending leaves its emails "sending": after a while they are tried again
-		$this->db->query('UPDATE '.$this->db->prefix().'convomail_scheduled SET tms = \''.$this->db->idate(dol_now()).'\', status = '.self::STATUS_WAITING.' WHERE status = '.self::STATUS_SENDING
-			." AND tms < '".$this->db->idate($now - self::STALE_SECONDS)."'");
+		// A run that died while sending leaves its emails "sending". It may have died after the mail server took the
+		// email, and the draft is deleted only after that: sending again could send it twice. So the user is told and
+		// decides (the draft is still in Drafts), rather than the job guessing.
+		$interrupted = $this->db->query('UPDATE '.$this->db->prefix().'convomail_scheduled SET tms = \''.$this->db->idate(dol_now()).'\', status = '.self::STATUS_FAILED
+			.", error = '".$this->db->escape($langs->transnoentitiesnoconv('ConvomailScheduledInterrupted'))."', notified = 0"
+			.' WHERE entity = '.((int) $conf->entity).' AND status = '.self::STATUS_SENDING." AND tms < '".$this->db->idate($now - self::STALE_SECONDS)."'");
+		// Counted as not sent, so the job reports an error; read now, before the next query replaces the count
+		$failed = $interrupted ? (int) $this->db->affected_rows($interrupted) : 0;
 
 		$sql = 'SELECT rowid FROM '.$this->db->prefix().'convomail_scheduled';
-		$sql .= ' WHERE status = '.self::STATUS_WAITING." AND date_send <= '".$this->db->idate($now)."'";
+		// This company's emails only: on a multi-company install each company's job sends its own, with its settings
+		$sql .= ' WHERE entity = '.((int) $conf->entity).' AND status = '.self::STATUS_WAITING." AND date_send <= '".$this->db->idate($now)."'";
 		$sql .= ' ORDER BY date_send ASC'.$this->db->plimit(self::MAX_PER_RUN);
 		$resql = $this->db->query($sql);
 		$ids = array();
@@ -203,7 +302,6 @@ class ConvomailScheduler
 			$ids[] = (int) $obj->rowid;
 		}
 		$sent = 0;
-		$failed = 0;
 		foreach ($ids as $id) {
 			// Taken by this run only: another run started meanwhile finds it no longer waiting
 			$taken = $this->db->query('UPDATE '.$this->db->prefix().'convomail_scheduled SET tms = \''.$this->db->idate(dol_now()).'\', status = '.self::STATUS_SENDING.' WHERE rowid = '.((int) $id).' AND status = '.self::STATUS_WAITING);
@@ -217,10 +315,12 @@ class ConvomailScheduler
 			} else {
 				$failed++;
 				dol_syslog(__METHOD__.' scheduled email '.$id.': '.$this->error, LOG_WARNING);
-				$this->db->query('UPDATE '.$this->db->prefix().'convomail_scheduled SET tms = \''.$this->db->idate(dol_now()).'\', status = '.self::STATUS_FAILED.", error = '".$this->db->escape(dol_trunc($this->error, 2000))."' WHERE rowid = ".((int) $id));
+				$this->db->query('UPDATE '.$this->db->prefix().'convomail_scheduled SET tms = \''.$this->db->idate(dol_now()).'\', status = '.self::STATUS_FAILED.", error = '".$this->db->escape(dol_trunc($this->error, 2000))."', notified = 0 WHERE rowid = ".((int) $id));
 			}
 		}
 		$this->output = $langs->transnoentitiesnoconv('ConvomailScheduledRun', $sent, $failed);
+		// What core shows next to the output when the run fails; each row keeps its own reason
+		$this->error = $failed ? $langs->transnoentitiesnoconv('ConvomailScheduledRunError') : '';
 		return $failed ? -1 : 0;
 	}
 
@@ -244,7 +344,7 @@ class ConvomailScheduler
 
 		// Sent as the user who scheduled it, with their rights at sending time
 		$sender = new User($this->db);
-		if ($sender->fetch((int) $row->fk_user) <= 0 || (empty($sender->status) && empty($sender->statut))) {
+		if ($sender->fetch((int) $row->fk_user) <= 0 || empty($sender->status)) {
 			$this->error = $langs->transnoentitiesnoconv('ConvomailScheduledNoUser');
 			return -1;
 		}
@@ -337,6 +437,7 @@ class ConvomailScheduler
 			'contactid' => !empty($contactids) ? $contactids[0] : 0));
 
 		// The transport and the agenda see the sender as the current user (Sent copy, triggers, event author)
+		$eventid = 0;
 		$saveduser = $user;
 		$user = $sender;
 		try {

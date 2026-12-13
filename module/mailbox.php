@@ -164,6 +164,7 @@ if ($reshook < 0) {
 	setEventMessages($hookmanager->error, $hookmanager->errors, 'errors');
 }
 
+convomail_scheduled_notices($db, $user);
 llxHeader(convomail_assets(array('/convomail/css/convomail.css'), array('/convomail/js/convomail.js')), $langs->trans('Mailbox'), '', '', 0, 0, '', '', '', 'mod-convomail page-mailbox');
 
 if (!$account && (new ConvomailAccount($db))->countForUser($user->id) > 0) {

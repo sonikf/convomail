@@ -166,6 +166,7 @@ foreach (is_array($myaccounts) ? $myaccounts : array() as $acc) {
 	$options[$acc->id] = $acc->choiceLabel();
 }
 
+convomail_scheduled_notices($db, $user);
 llxHeader(convomail_assets(array('/convomail/css/convomail.css'), array('/convomail/js/convomail.js')), $langs->trans('ConvomailCombinedTitle'), '', '', 0, 0, '', '', '', 'mod-convomail page-mailbox page-combined');
 
 print '<div class="cm-app cm-density-'.convomail_density().' cm-view-'.convomail_list_view().(convomail_focus_mode() ? ' cm-focus' : '').(convomail_in_app() ? ' cm-inapp' : '').'" data-view="combined" data-accountid="" data-folder="'.dol_escape_htmltag($folder).'" data-token="'.newToken()

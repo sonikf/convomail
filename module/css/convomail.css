@@ -611,6 +611,7 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 .cm-app.cm-readonly [data-cm-row-action="delete"] { display: none !important; }
 
 /* Send later: the date and time under the compose buttons; Undo send: the countdown in the status line */
+.cm-sendlater[hidden] { display: none; }	/* inline-block below would otherwise show it closed */
 .cm-sendlater {
 	margin-top: 10px;
 	padding: 8px 12px;

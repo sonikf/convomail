@@ -148,8 +148,9 @@ class modConvomail extends DolibarrModules
 				'test'          => 'isModEnabled("convomail")',
 				'priority'      => 50,
 			),
-			// Send later: sends the emails whose time has come (how close to the minute depends on how often the
-			// server runs Dolibarr's scheduled jobs)
+			// Send later: sends the emails whose time has come. Every 5 minutes, not every minute: core can't wake a
+			// job only when something is due (UPSTREAM item 22), and minute precision isn't worth a run a minute.
+			// Admins change it in Scheduled jobs; that setting survives upgrades and disabling the module.
 			2 => array(
 				'label'         => 'ConvomailCronSendScheduled',
 				'jobtype'       => 'method',
@@ -158,7 +159,7 @@ class modConvomail extends DolibarrModules
 				'method'        => 'runDue',
 				'parameters'    => '',
 				'comment'       => 'ConvomailCronSendScheduledHelp',
-				'frequency'     => 1,
+				'frequency'     => 5,
 				'unitfrequency' => 60,
 				'status'        => 1,
 				'test'          => 'isModEnabled("convomail")',
