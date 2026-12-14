@@ -807,8 +807,9 @@ function convomail_account_from_post(ConvomailAccount $account)
 		}
 		$account->auth_type = ConvomailAccount::AUTH_PASSWORD;
 		$account->oauth_app = null;
-		// Empty password field keeps the stored one
-		$account->setPassword(GETPOST('password', 'password'));
+		// Empty password field keeps the stored one.
+		// The 'password' check is 21+; Dolibarr 20 returns '' for it. Both keep the value raw.
+		$account->setPassword(GETPOST('password', ((int) DOL_VERSION >= 21) ? 'password' : 'none'));
 	}
 }
 
