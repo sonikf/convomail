@@ -179,7 +179,7 @@ $formproject = new FormProjets($db);
 
 llxHeader(convomail_assets(array('/convomail/css/convomail.css'), array('/convomail/js/convomail.js')), $langs->trans('Mailbox'), '', '', 0, 0, '', '', '', 'mod-convomail page-message');
 
-print '<div class="cm-page">';
+print '<div class="cm-page cm-style-'.convomail_style().'">';
 print '<a class="cm-back" href="'.dol_escape_htmltag($listurl).'">'.img_picto('', 'fa-arrow-left', 'class="pictofixedwidth"').$langs->trans('BackToList').'</a>';
 
 // After creating a third party from this email: offer the contact and the log

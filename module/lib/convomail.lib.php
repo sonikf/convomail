@@ -312,6 +312,22 @@ function convomail_density()
 }
 
 /**
+ * Look of the mailbox, chosen in the list head (Display) and remembered for the user; the admin sets the default
+ * (CONVOMAIL_STYLE_DEFAULT). Spacious gives every part of the mailbox more room: larger text, pictures and buttons,
+ * the sender, subject and text of each email on their own lines, wider margins in the reading pane.
+ *
+ * @return string classic (the dense look) or spacious
+ */
+function convomail_style()
+{
+	$style = getDolUserString('CONVOMAIL_STYLE');
+	if (!in_array($style, array('classic', 'spacious'), true)) {
+		$style = getDolGlobalString('CONVOMAIL_STYLE_DEFAULT');
+	}
+	return $style === 'spacious' ? 'spacious' : 'classic';
+}
+
+/**
  * Layout of the message list, chosen in the list head (Display) and remembered for the user
  *
  * @return string list (rows of two lines beside the reading pane) or table (columns, the reading pane under the list)
