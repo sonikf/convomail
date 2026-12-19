@@ -708,7 +708,7 @@ class ConvomailView
 			$h .= '<a class="cm-btn cm-iconbtn cm-getmail" href="'.dol_escape_htmltag($refreshurl).'" title="'.dol_escape_htmltag($langs->trans('ConvomailGetMailNow')).'"><span class="fas fa-envelope-open-text"></span></a>';
 		}
 		$h .= '<a class="cm-btn cm-iconbtn cm-list-refresh" href="'.dol_escape_htmltag($refreshurl).'" title="'.dol_escape_htmltag($langs->trans('Refresh')).'"><span class="fas fa-sync-alt"></span></a>';
-		// Display: order, layout, density, pictures and contact mark of the rows, focus mode; remembered for the user
+		// Display: look, order, layout, density, pictures and contact mark of the rows, focus mode; remembered for the user
 		// (mailbox.php, action setdisplay)
 		$h .= '<form method="POST" action="'.dol_escape_htmltag(dol_buildpath('/convomail/mailbox.php', 1)).'" class="cm-display">';
 		$h .= '<input type="hidden" name="token" value="'.newToken().'"><input type="hidden" name="action" value="setdisplay">';
@@ -722,6 +722,10 @@ class ConvomailView
 				$h .= '<option value="'.$sortkey.'"'.($sortkey === convomail_sort() ? ' selected' : '').'>'.dol_escape_htmltag($langs->trans('ConvomailSort_'.$sortkey)).'</option>';
 			}
 			$h .= '</select>';
+		}
+		$h .= '<div class="cm-display-title">'.$langs->trans('ConvomailStyle').'</div>';
+		foreach (array('classic', 'spacious') as $s) {
+			$h .= '<label title="'.dol_escape_htmltag($langs->trans('ConvomailStyle_'.$s.'Help')).'"><input type="radio" name="style" value="'.$s.'"'.($s === convomail_style() ? ' checked' : '').'> '.$langs->trans('ConvomailStyle_'.$s).'</label>';
 		}
 		$h .= '<div class="cm-display-title">'.$langs->trans('ConvomailListView').'</div>';
 		foreach (array('list', 'table') as $v) {
@@ -985,6 +989,12 @@ class ConvomailView
 
 		// Subject and people
 		$h .= '<h2 class="cm-subject">'.dol_escape_htmltag($message['subject'] !== '' ? $message['subject'] : $langs->trans('ConvomailNoSubject')).'</h2>';
+		// Spacious look: the sender's initials beside the people, as desktop mail apps show them (not when pictures are
+		// turned off in Display)
+		$spacious = (convomail_style() === 'spacious' && convomail_show_pictures());
+		if ($spacious) {
+			$h .= '<div class="cm-meta-wrap">'.ConvomailAvatar::html(ConvomailMatcher::senders($message), array());
+		}
 		$h .= '<div class="cm-meta">';
 		$h .= '<div class="cm-meta-from"><span class="cm-meta-label">'.$langs->trans('MailFrom').'</span> '.self::addressesHtml($db, $message['from'], $matched);
 		$h .= '<span class="cm-meta-date">'.($message['date'] ? dol_print_date($message['date'], 'dayhour', 'tzuserrel') : '').'</span></div>';
@@ -997,6 +1007,9 @@ class ConvomailView
 			$h .= '<div><span class="cm-meta-label">'.$langs->trans('MailCC').'</span> '.self::addressesHtml($db, $message['cc'], $matched).'</div>';
 		}
 		$h .= '</div>';
+		if ($spacious) {
+			$h .= '</div>';
+		}
 
 		// Mailing list: unsubscribe (not offered in Junk, where it would confirm the address to a spammer)
 		if (!$notamail && $role !== 'junk') {

@@ -82,6 +82,7 @@ Users leave Dolibarr to send email from another client, and the link between a c
 Phases in order of value as last agreed. Re-check the order with the owner before starting one.
 
 ### Mailbox follow-ups
+- **In review: Spacious look** (Heads-up to-do 20241, compared side by side with Outlook). Display > Look: Classic (dense, unchanged) or Spacious for the whole mailbox, the Combined Inbox and the message page; admin default `CONVOMAIL_STYLE_DEFAULT`, per-user `CONVOMAIL_STYLE`. CSS only (`.cm-style-spacious`) apart from the sender's initials beside the reading-pane header. Next, to agree with the owner first: a Focused / Other split of the Inbox and stronger spam filtering (asked in the same to-do).
 - Combined Inbox: a combined Sent folder; a conversation that spans mailboxes (today it stays in the email's own mailbox).
 - Opt-in per user: a browser notification for new mail.
 

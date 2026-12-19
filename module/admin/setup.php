@@ -114,6 +114,21 @@ function convomail_setup_save_pollinterval($db, $interval)
 }
 
 /**
+ * Store the look a mailbox has for users who have not chosen one in its Display menu
+ *
+ * @param  DoliDB $db    Database handler
+ * @param  string $style Posted look: spacious, else classic
+ * @return bool
+ */
+function convomail_setup_save_style($db, $style)
+{
+	global $conf;
+	/** @var Conf $conf */
+	// Anything but spacious (missing too) is classic, so a post without the field still saves the rest of the tab
+	return dolibarr_set_const($db, 'CONVOMAIL_STYLE_DEFAULT', ($style === 'spacious' ? 'spacious' : ''), 'chaine', 0, '', $conf->entity) >= 0;
+}
+
+/**
  * Store the networks whose opens are not counted (one per line, cleaned)
  *
  * @param  DoliDB $db    Database handler
@@ -151,7 +166,8 @@ $saved = null;
 if ($action === 'update_general') {
 	$saved = convomail_setup_save_hosts($db, GETPOST('CONVOMAIL_ALLOWED_HOSTS', 'restricthtml'))
 		&& convomail_setup_save_pagesize($db, GETPOSTINT('CONVOMAIL_PAGE_SIZE'))
-		&& convomail_setup_save_pollinterval($db, GETPOSTINT('CONVOMAIL_POLL_INTERVAL'));
+		&& convomail_setup_save_pollinterval($db, GETPOSTINT('CONVOMAIL_POLL_INTERVAL'))
+		&& convomail_setup_save_style($db, GETPOST('CONVOMAIL_STYLE_DEFAULT', 'aZ09'));
 } elseif ($action === 'update_context') {
 	$saved = convomail_setup_save_context($db, GETPOST('CONVOMAIL_CONTEXT_SECTIONS', 'array:aZ09'), GETPOSTINT('CONVOMAIL_CONTEXT_OPEN_LIMIT'));
 } elseif ($action === 'update_tracking') {
@@ -288,6 +304,9 @@ if ($tab === 'settings') {
 	foreach (convomail_page_sizes() as $size) {
 		$sizes[$size] = (string) $size;
 	}
+	$styles = array('classic' => $langs->trans('ConvomailStyle_classic'), 'spacious' => $langs->trans('ConvomailStyle_spacious'));
+	$defaultstyle = getDolGlobalString('CONVOMAIL_STYLE_DEFAULT') === 'spacious' ? 'spacious' : 'classic';
+	print convomail_setup_row($langs->trans('ConvomailStyleDefault'), $langs->trans('ConvomailStyleDefaultDesc'), $form->selectarray('CONVOMAIL_STYLE_DEFAULT', $styles, $defaultstyle, 0, 0, 0, '', 0, 0, 0, '', 'minwidth150'));
 	print convomail_setup_row($langs->trans('ConvomailPageSizeDefault'), $langs->trans('ConvomailPageSizeDefaultDesc'), $form->selectarray('CONVOMAIL_PAGE_SIZE', $sizes, $defaultsize, 0, 0, 0, '', 0, 0, 0, '', 'width75'));
 	$intervals = array();
 	foreach (convomail_poll_intervals() as $seconds) {

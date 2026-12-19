@@ -89,12 +89,16 @@ if (in_array($limit, convomail_page_sizes(), true)) {
 	$limit = convomail_page_size();
 }
 
-// Display of the list head, remembered for the user: density of the rows, focus mode (no left menu)
+// Display of the list head, remembered for the user: look of the mailbox, density of the rows, focus mode (no left menu)
 if ($action === 'setdisplay' && $_SERVER['REQUEST_METHOD'] === 'POST') {
 	$display = array();
 	$density = GETPOST('density', 'aZ09');
 	if (in_array($density, array('compact', 'normal', 'comfortable'), true)) {
 		$display['CONVOMAIL_DENSITY'] = ($density === 'normal' ? '' : $density);
+	}
+	$style = GETPOST('style', 'aZ09');
+	if (in_array($style, array('classic', 'spacious'), true)) {
+		$display['CONVOMAIL_STYLE'] = $style;
 	}
 	$listview = GETPOST('listview', 'aZ09');
 	if (in_array($listview, array('list', 'table'), true)) {
@@ -312,7 +316,7 @@ $last = min($total, ($page + 1) * $limit);
 
 // A shared mailbox granted "read and file" only: no buttons that move, delete, mark as spam or flag (css hides them;
 // ajax/action.php refuses them anyway)
-print '<div class="cm-app cm-density-'.convomail_density().' cm-view-'.convomail_list_view().(convomail_focus_mode() ? ' cm-focus' : '').(convomail_show_pictures() ? '' : ' cm-nopictures').(convomail_show_contact_mark() ? '' : ' cm-nocontactmark').($account->canHandle($user) ? '' : ' cm-readonly').'" data-accountid="'.((int) $account->id).'" data-folder="'.dol_escape_htmltag($folder).'" data-token="'.newToken()
+print '<div class="cm-app cm-style-'.convomail_style().' cm-density-'.convomail_density().' cm-view-'.convomail_list_view().(convomail_focus_mode() ? ' cm-focus' : '').(convomail_show_pictures() ? '' : ' cm-nopictures').(convomail_show_contact_mark() ? '' : ' cm-nocontactmark').($account->canHandle($user) ? '' : ' cm-readonly').'" data-accountid="'.((int) $account->id).'" data-folder="'.dol_escape_htmltag($folder).'" data-token="'.newToken()
 	.'" data-ajax-message="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/message.php', 1))
 	.'" data-ajax-action="'.dol_escape_htmltag(dol_buildpath('/convomail/ajax/action.php', 1))
 	.'" data-page-message="'.dol_escape_htmltag(dol_buildpath('/convomail/message.php', 1))

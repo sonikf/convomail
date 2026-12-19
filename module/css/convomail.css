@@ -609,3 +609,134 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 .cm-app.cm-readonly [data-cm-bulk="notjunk"], .cm-app.cm-readonly [data-cm-bulk="move"], .cm-app.cm-readonly [data-cm-bulk="flag"],
 .cm-app.cm-readonly [data-cm-row-action="archive"], .cm-app.cm-readonly [data-cm-row-action="junk"], .cm-app.cm-readonly [data-cm-row-action="notjunk"],
 .cm-app.cm-readonly [data-cm-row-action="delete"] { display: none !important; }
+
+/* Spacious look (Display > Look, default in setup; convomail_style()): the same mailbox with room to breathe, in the
+   way of desktop mail apps. Larger text, pictures and buttons; sender, subject and text of each email on their own
+   lines; separators lighter than the classic look; wider margins in the reading pane. Classic stays the dense look. */
+.cm-app.cm-style-spacious { --cm-pad: 16px; font-size: 1.06em; border-radius: 10px; }
+.cm-app.cm-style-spacious:not(.cm-view-table) { grid-template-columns: var(--cm-col1, 230px) 5px var(--cm-col2, 420px) 5px minmax(0, 1fr); }
+.cm-style-spacious { --cm-soft: var(--cm-border, #d8d8d8); }
+@supports (color: color-mix(in srgb, red 50%, transparent)) {
+	.cm-style-spacious { --cm-soft: color-mix(in srgb, var(--cm-border, #d8d8d8) 55%, transparent); }	/* lighter lines */
+}
+
+/* Folders */
+.cm-style-spacious .cm-folders { padding: 16px 12px; gap: 12px; }
+.cm-style-spacious .cm-compose { padding: 11px 14px; border-radius: 8px; font-size: 1.02em; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+.cm-style-spacious .cm-folderlist { display: flex; flex-direction: column; gap: 2px; }
+.cm-style-spacious .cm-folderlist a { padding: 9px 12px; border-radius: 8px; }
+.cm-style-spacious .cm-folderlist.cm-has-tree a.cm-folder { padding-left: calc(8px + var(--cm-depth, 0) * 16px); }
+.cm-style-spacious .cm-folderlist a .pictofixedwidth { margin-right: 10px; opacity: .75; }
+.cm-style-spacious .cm-folderlist a.active { box-shadow: inset 3px 0 0 var(--cm-accent); }
+.cm-style-spacious .cm-folderlist a.active .pictofixedwidth { opacity: 1; color: var(--cm-accent); }
+.cm-style-spacious .cm-count { color: var(--cm-accent); font-size: .9em; }
+.cm-style-spacious .cm-newfolder, .cm-style-spacious .cm-refresh { padding: 8px 12px; }
+.cm-style-spacious .cm-folderlist a.cm-mailbox-head { margin-top: 14px; padding: 4px 12px; }
+
+/* Toolbars and list head */
+.cm-style-spacious .cm-toolbar { gap: 6px; padding: 10px var(--cm-pad); border-bottom-color: var(--cm-soft); }
+.cm-style-spacious .cm-btn { padding: 6px 10px; border-radius: 6px; }
+.cm-style-spacious .cm-iconbtn { padding: 6px 9px; }
+.cm-style-spacious .cm-sep { height: 22px; margin: 0 6px; }
+.cm-style-spacious .cm-search input[type=search] { padding: 7px 14px; border-radius: 18px; }
+/* List toolbar: the buttons and Move to on the first line, the search over the whole second line, the paging
+   under it; the table view has the width for one line (the column is too narrow for the larger buttons, a full search box and the paging on two lines) */
+.cm-style-spacious:not(.cm-view-table) .cm-list-toolbar { row-gap: 10px; }
+.cm-style-spacious .cm-list-toolbar .cm-iconbtn { padding: 6px 8px; }
+.cm-style-spacious:not(.cm-view-table) .cm-list-toolbar .cm-search { order: 5; flex: 1 1 100%; }
+.cm-style-spacious:not(.cm-view-table) .cm-list-toolbar .cm-paging { order: 6; }
+.cm-style-spacious .cm-list-head { padding: 16px var(--cm-pad) 12px; border-bottom-color: var(--cm-soft); }
+.cm-style-spacious .cm-list-title { font-size: 1.4em; font-weight: 600; }
+
+/* List: three lines per email (sender, subject, text), a lighter line between them */
+.cm-style-spacious .cm-day { padding: 16px var(--cm-pad) 8px; font-size: .9em; font-weight: 600; letter-spacing: 0; text-transform: none; color: inherit; border-bottom-color: var(--cm-soft); }
+.cm-style-spacious .cm-row { grid-template-columns: 24px 0 auto minmax(0, 1fr); padding: 14px var(--cm-pad) 14px 8px; border-bottom-color: var(--cm-soft); }
+.cm-style-spacious .cm-avatar { width: 42px; height: 42px; margin: 0 14px 0 4px; font-size: .95em; }
+.cm-style-spacious .cm-row .cm-star { align-self: start; margin-top: 30px; }
+.cm-style-spacious .cm-row-top { gap: 10px; }
+.cm-style-spacious .cm-from { font-size: 1.05em; line-height: 1.45; }
+.cm-style-spacious .cm-row.unread .cm-from { font-weight: 700; }
+.cm-style-spacious .cm-row-subject { margin-top: 2px; font-size: 1em; line-height: 1.45; }
+.cm-style-spacious .cm-row.unread .cm-subj { color: var(--cm-accent); }
+.cm-style-spacious .cm-snippet { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; font-size: .94em; line-height: 1.45; }
+.cm-style-spacious .cm-snippet-sep { display: none; }
+.cm-style-spacious .cm-date { font-size: .88em; }
+.cm-style-spacious .cm-row.unread .cm-date { color: var(--cm-accent); font-weight: 600; }
+.cm-style-spacious .cm-row-tags { margin-top: 6px; gap: 8px; }
+.cm-style-spacious .cm-row-actions { top: 10px; right: 10px; }
+.cm-style-spacious .cm-row-action { padding: 5px 8px; }
+.cm-style-spacious .cm-row.selected { box-shadow: inset 0 0 0 1px var(--cm-accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cm-accent) 35%, transparent); }
+.cm-style-spacious.cm-nopictures .cm-row { grid-template-columns: 30px 0 0 minmax(0, 1fr); }
+/* Compact rows keep their one line, with a little more air */
+.cm-style-spacious.cm-density-compact .cm-row { grid-template-columns: 24px 24px 0 minmax(0, 1fr); padding-top: 8px; padding-bottom: 8px; }
+.cm-style-spacious.cm-density-compact .cm-row .cm-star { margin-top: 0; }
+.cm-style-spacious.cm-density-compact .cm-snippet { display: inline; margin: 0; font-size: inherit; }
+.cm-style-spacious.cm-density-compact .cm-snippet-sep { display: inline; }
+.cm-style-spacious.cm-density-comfortable .cm-row { padding-top: 18px; padding-bottom: 18px; }
+.cm-style-spacious.cm-density-comfortable .cm-avatar { width: 48px; height: 48px; }
+
+/* Reading pane: the message stands on its own, with wide margins */
+.cm-style-spacious .cm-view-toolbar { padding: 10px 20px; }
+.cm-style-spacious .cm-subject { font-size: 1.55em; font-weight: 600; margin: 22px 28px 14px; line-height: 1.3; }
+.cm-style-spacious .cm-meta-wrap { display: flex; align-items: flex-start; gap: 14px; margin: 0 28px 6px; }
+.cm-style-spacious .cm-meta-wrap .cm-avatar { display: inline-flex; flex: none; width: 46px; height: 46px; margin: 2px 0 0; font-size: 1em; }
+.cm-style-spacious .cm-meta-wrap .cm-meta { flex: 1 1 auto; min-width: 0; margin: 0; }
+.cm-style-spacious .cm-meta { margin: 0 28px; font-size: .96em; line-height: 1.75; }
+.cm-style-spacious .cm-meta-from { font-size: 1.06em; }
+.cm-style-spacious .cm-meta-label { min-width: 44px; }
+.cm-style-spacious .cm-unknownline, .cm-style-spacious .cm-projectline, .cm-style-spacious .cm-recordline, .cm-style-spacious .cm-collectedline,
+.cm-style-spacious .cm-unsubline, .cm-style-spacious .cm-openline, .cm-style-spacious .cm-attachments, .cm-style-spacious .cm-imagesblocked,
+.cm-style-spacious .cm-hint { margin-left: 28px; margin-right: 28px; }
+.cm-style-spacious .cm-projectline, .cm-style-spacious .cm-recordline { margin-top: 10px; margin-bottom: 10px; gap: 8px; }
+.cm-style-spacious .cm-recordpanel { margin: 0 28px; }
+.cm-style-spacious .cm-attachments { gap: 10px; margin-top: 12px; margin-bottom: 12px; }
+.cm-style-spacious .cm-attachment { padding: 8px 14px; border-radius: 8px; }
+.cm-style-spacious .convomail-body { width: calc(100% - 56px); margin: 16px 28px 28px; padding-top: 16px; border-top: 1px solid var(--cm-soft); border-radius: 0; }
+.cm-style-spacious .cm-conv { margin: 8px 28px 20px; }
+.cm-style-spacious .cm-conv-item { border-radius: 10px; margin-bottom: 10px; }
+.cm-style-spacious .cm-conv-head { padding: 10px 14px 0; }
+.cm-style-spacious .cm-conv-snippet { padding: 4px 14px 10px; }
+.cm-style-spacious .cm-ctx-card { padding: 10px 12px; border-radius: 10px; margin-bottom: 10px; }
+.cm-style-spacious .cm-context-body { padding: 4px 16px 16px; }
+
+/* Full-page message */
+.cm-page.cm-style-spacious { font-size: 1.06em; }
+.cm-page.cm-style-spacious .cm-view { border-radius: 10px; }
+
+/* Medium screens: the classic column widths, the list able to shrink, so the reading pane keeps its room */
+@media (max-width: 1279px) {
+	.cm-app.cm-style-spacious:not(.cm-view-table) { grid-template-columns: var(--cm-col1, 170px) 5px var(--cm-col2, minmax(290px, 34%)) 5px minmax(0, 1fr); }
+	.cm-style-spacious .cm-folders { padding-left: 10px; padding-right: 10px; }
+	.cm-style-spacious .cm-subject { margin-left: 20px; margin-right: 20px; }
+	.cm-style-spacious .cm-meta, .cm-style-spacious .cm-meta-wrap, .cm-style-spacious .cm-unknownline, .cm-style-spacious .cm-projectline,
+	.cm-style-spacious .cm-recordline, .cm-style-spacious .cm-recordpanel, .cm-style-spacious .cm-conv { margin-left: 20px; margin-right: 20px; }
+	.cm-style-spacious .cm-meta-wrap .cm-meta { margin: 0; }
+	.cm-style-spacious .convomail-body { width: calc(100% - 40px); margin-left: 20px; margin-right: 20px; }
+	.cm-style-spacious .cm-compose { padding: 10px 6px; font-size: .95em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.cm-style-spacious .cm-list-head { gap: 6px; padding-left: 12px; padding-right: 8px; }
+	.cm-style-spacious .cm-list-title { font-size: 1.15em; flex: none; }
+	.cm-style-spacious .cm-list-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 1100px) {
+	.cm-app.cm-style-spacious:not(.cm-view-table) { grid-template-columns: var(--cm-col1, 160px) 5px var(--cm-col2, minmax(270px, 34%)) 5px minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+	/* Phones keep the header of folders in one row; rows and the page keep the extra room */
+	.cm-style-spacious .cm-folders { padding: 10px; gap: 8px; }
+	.cm-style-spacious .cm-folderlist { flex-direction: row; gap: 6px; }
+	.cm-style-spacious .cm-folderlist a.active { box-shadow: none; }
+	.cm-style-spacious .cm-subject, .cm-style-spacious .cm-meta, .cm-style-spacious .cm-meta-wrap { margin-left: 16px; margin-right: 16px; }
+	.cm-style-spacious .convomail-body { width: calc(100% - 32px); margin-left: 16px; margin-right: 16px; }
+}
+@media (min-width: 768px) {
+	/* Table view: one line per email in columns, taller than the classic table */
+	/* Taller rows: a taller list by default, for as many emails as the classic table shows */
+	.cm-app.cm-style-spacious.cm-view-table { grid-template-columns: var(--cm-col1, 230px) 5px minmax(0, 1fr); grid-template-rows: minmax(0, var(--cm-listh, 65%)) 5px minmax(0, 1fr); }
+	.cm-style-spacious.cm-view-table .cm-table-head { padding: 10px var(--cm-pad) 10px 8px; }
+	.cm-style-spacious.cm-view-table .cm-table-head, .cm-style-spacious.cm-view-table .cm-row { grid-template-columns: 24px 24px minmax(140px, 24%) minmax(0, 1fr) auto auto 100px 70px; column-gap: 12px; }
+	.cm-style-spacious.cm-view-table .cm-row { padding-top: 11px; padding-bottom: 11px; }
+	.cm-style-spacious.cm-view-table .cm-row .cm-star { margin-top: 0; }
+	.cm-style-spacious.cm-view-table .cm-snippet { display: inline; margin: 0; font-size: inherit; }
+	.cm-style-spacious.cm-view-table .cm-snippet-sep { display: inline; }
+	.cm-style-spacious.cm-view-table .cm-row-subject { margin-top: 0; }
+}
