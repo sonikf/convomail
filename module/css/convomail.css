@@ -665,7 +665,7 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 .cm-style-spacious .cm-row-tags { margin-top: 6px; gap: 8px; }
 .cm-style-spacious .cm-row-actions { top: 10px; right: 10px; }
 .cm-style-spacious .cm-row-action { padding: 5px 8px; }
-.cm-style-spacious .cm-row.selected { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cm-accent) 35%, transparent); }
+.cm-style-spacious .cm-row.selected { box-shadow: inset 0 0 0 1px var(--cm-accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cm-accent) 35%, transparent); }
 .cm-style-spacious.cm-nopictures .cm-row { grid-template-columns: 30px 0 0 minmax(0, 1fr); }
 /* Compact rows keep their one line, with a little more air */
 .cm-style-spacious.cm-density-compact .cm-row { grid-template-columns: 24px 24px 0 minmax(0, 1fr); padding-top: 8px; padding-bottom: 8px; }
@@ -680,7 +680,6 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 .cm-style-spacious .cm-subject { font-size: 1.55em; font-weight: 600; margin: 22px 28px 14px; line-height: 1.3; }
 .cm-style-spacious .cm-meta-wrap { display: flex; align-items: flex-start; gap: 14px; margin: 0 28px 6px; }
 .cm-style-spacious .cm-meta-wrap .cm-avatar { display: inline-flex; flex: none; width: 46px; height: 46px; margin: 2px 0 0; font-size: 1em; }
-.cm-style-spacious.cm-nopictures .cm-meta-wrap .cm-avatar { display: none; }	/* pictures turned off in Display */
 .cm-style-spacious .cm-meta-wrap .cm-meta { flex: 1 1 auto; min-width: 0; margin: 0; }
 .cm-style-spacious .cm-meta { margin: 0 28px; font-size: .96em; line-height: 1.75; }
 .cm-style-spacious .cm-meta-from { font-size: 1.06em; }
@@ -704,8 +703,22 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 .cm-page.cm-style-spacious { font-size: 1.06em; }
 .cm-page.cm-style-spacious .cm-view { border-radius: 10px; }
 
+/* Medium screens: the classic column widths, the list able to shrink, so the reading pane keeps its room */
+@media (max-width: 1279px) {
+	.cm-app.cm-style-spacious:not(.cm-view-table) { grid-template-columns: var(--cm-col1, 170px) 5px var(--cm-col2, minmax(290px, 34%)) 5px minmax(0, 1fr); }
+	.cm-style-spacious .cm-folders { padding-left: 10px; padding-right: 10px; }
+	.cm-style-spacious .cm-subject { margin-left: 20px; margin-right: 20px; }
+	.cm-style-spacious .cm-meta, .cm-style-spacious .cm-meta-wrap, .cm-style-spacious .cm-unknownline, .cm-style-spacious .cm-projectline,
+	.cm-style-spacious .cm-recordline, .cm-style-spacious .cm-recordpanel, .cm-style-spacious .cm-conv { margin-left: 20px; margin-right: 20px; }
+	.cm-style-spacious .cm-meta-wrap .cm-meta { margin: 0; }
+	.cm-style-spacious .convomail-body { width: calc(100% - 40px); margin-left: 20px; margin-right: 20px; }
+	.cm-style-spacious .cm-compose { padding: 10px 6px; font-size: .95em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.cm-style-spacious .cm-list-head { gap: 6px; padding-left: 12px; padding-right: 8px; }
+	.cm-style-spacious .cm-list-title { font-size: 1.15em; flex: none; }
+	.cm-style-spacious .cm-list-count { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
 @media (max-width: 1100px) {
-	.cm-app.cm-style-spacious:not(.cm-view-table) { grid-template-columns: var(--cm-col1, 190px) 5px var(--cm-col2, 340px) 5px minmax(0, 1fr); }
+	.cm-app.cm-style-spacious:not(.cm-view-table) { grid-template-columns: var(--cm-col1, 160px) 5px var(--cm-col2, minmax(270px, 34%)) 5px minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
 	/* Phones keep the header of folders in one row; rows and the page keep the extra room */
@@ -717,7 +730,8 @@ div.tabsAction input.butAction { line-height: inherit; margin: 0 0 1.4em 1em; }
 }
 @media (min-width: 768px) {
 	/* Table view: one line per email in columns, taller than the classic table */
-	.cm-app.cm-style-spacious.cm-view-table { grid-template-columns: var(--cm-col1, 230px) 5px minmax(0, 1fr); }
+	/* Taller rows: a taller list by default, for as many emails as the classic table shows */
+	.cm-app.cm-style-spacious.cm-view-table { grid-template-columns: var(--cm-col1, 230px) 5px minmax(0, 1fr); grid-template-rows: minmax(0, var(--cm-listh, 65%)) 5px minmax(0, 1fr); }
 	.cm-style-spacious.cm-view-table .cm-table-head { padding: 10px var(--cm-pad) 10px 8px; }
 	.cm-style-spacious.cm-view-table .cm-table-head, .cm-style-spacious.cm-view-table .cm-row { grid-template-columns: 24px 24px minmax(140px, 24%) minmax(0, 1fr) auto auto 100px 70px; column-gap: 12px; }
 	.cm-style-spacious.cm-view-table .cm-row { padding-top: 11px; padding-bottom: 11px; }

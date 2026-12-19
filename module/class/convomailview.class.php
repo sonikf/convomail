@@ -989,8 +989,9 @@ class ConvomailView
 
 		// Subject and people
 		$h .= '<h2 class="cm-subject">'.dol_escape_htmltag($message['subject'] !== '' ? $message['subject'] : $langs->trans('ConvomailNoSubject')).'</h2>';
-		// Spacious look: the sender's initials beside the people, as desktop mail apps show them
-		$spacious = (convomail_style() === 'spacious');
+		// Spacious look: the sender's initials beside the people, as desktop mail apps show them (not when pictures are
+		// turned off in Display)
+		$spacious = (convomail_style() === 'spacious' && convomail_show_pictures());
 		if ($spacious) {
 			$h .= '<div class="cm-meta-wrap">'.ConvomailAvatar::html(ConvomailMatcher::senders($message), array());
 		}

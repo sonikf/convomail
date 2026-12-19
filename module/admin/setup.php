@@ -117,14 +117,15 @@ function convomail_setup_save_pollinterval($db, $interval)
  * Store the look a mailbox has for users who have not chosen one in its Display menu
  *
  * @param  DoliDB $db    Database handler
- * @param  string $style Posted look: classic or spacious
+ * @param  string $style Posted look: spacious, else classic
  * @return bool
  */
 function convomail_setup_save_style($db, $style)
 {
 	global $conf;
 	/** @var Conf $conf */
-	return in_array($style, array('classic', 'spacious'), true) && dolibarr_set_const($db, 'CONVOMAIL_STYLE_DEFAULT', ($style === 'spacious' ? 'spacious' : ''), 'chaine', 0, '', $conf->entity) >= 0;
+	// Anything but spacious (missing too) is classic, so a post without the field still saves the rest of the tab
+	return dolibarr_set_const($db, 'CONVOMAIL_STYLE_DEFAULT', ($style === 'spacious' ? 'spacious' : ''), 'chaine', 0, '', $conf->entity) >= 0;
 }
 
 /**
