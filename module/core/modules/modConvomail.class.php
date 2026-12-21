@@ -149,7 +149,7 @@ class modConvomail extends DolibarrModules
 				'priority'      => 50,
 			),
 			// Send later: sends the emails whose time has come. Every 5 minutes, not every minute: core can't wake a
-			// job only when something is due (UPSTREAM item 22), and minute precision isn't worth a run a minute.
+			// job only when something is due (UPSTREAM item 23), and minute precision isn't worth a run a minute.
 			// Admins change it in Scheduled jobs; that setting survives upgrades and disabling the module.
 			2 => array(
 				'label'         => 'ConvomailCronSendScheduled',

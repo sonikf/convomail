@@ -312,6 +312,22 @@ function convomail_density()
 }
 
 /**
+ * Look of the mailbox, chosen in the list head (Display) and remembered for the user; the admin sets the default
+ * (CONVOMAIL_STYLE_DEFAULT). Spacious gives every part of the mailbox more room: larger text, pictures and buttons,
+ * the sender, subject and text of each email on their own lines, wider margins in the reading pane.
+ *
+ * @return string classic (the dense look) or spacious
+ */
+function convomail_style()
+{
+	$style = getDolUserString('CONVOMAIL_STYLE');
+	if (!in_array($style, array('classic', 'spacious'), true)) {
+		$style = getDolGlobalString('CONVOMAIL_STYLE_DEFAULT');
+	}
+	return $style === 'spacious' ? 'spacious' : 'classic';
+}
+
+/**
  * Layout of the message list, chosen in the list head (Display) and remembered for the user
  *
  * @return string list (rows of two lines beside the reading pane) or table (columns, the reading pane under the list)
@@ -807,8 +823,9 @@ function convomail_account_from_post(ConvomailAccount $account)
 		}
 		$account->auth_type = ConvomailAccount::AUTH_PASSWORD;
 		$account->oauth_app = null;
-		// Empty password field keeps the stored one
-		$account->setPassword(GETPOST('password', 'password'));
+		// Empty password field keeps the stored one.
+		// The 'password' check is 21+; Dolibarr 20 returns '' for it. Both keep the value raw.
+		$account->setPassword(GETPOST('password', ((int) DOL_VERSION >= 21) ? 'password' : 'none'));
 	}
 }
 

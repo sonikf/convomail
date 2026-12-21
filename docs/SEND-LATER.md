@@ -58,7 +58,7 @@ A waiting email past its time by more than the interval plus an hour shows **Lat
 ## 3. Why
 
 - **Drafts folder, not the database.** The email exists once, where the user expects it. Dolibarr stores no body or attachment it would have to secure and purge. Cancelling is just forgetting the row.
-- **Every 5 minutes, not every minute.** Core runs jobs on a fixed interval and a module can't ask for a run at a given time (UPSTREAM item 22). A run a minute is a query a minute on every install, for a feature most users rarely use; 5 minutes is close enough for "send tomorrow at 8". Admins can change the interval in **Home → Admin tools → Scheduled jobs**; the setting survives upgrades and disabling the module.
+- **Every 5 minutes, not every minute.** Core runs jobs on a fixed interval and a module can't ask for a run at a given time (UPSTREAM item 23). A run a minute is a query a minute on every install, for a feature most users rarely use; 5 minutes is close enough for "send tomorrow at 8". Admins can change the interval in **Home → Admin tools → Scheduled jobs**; the setting survives upgrades and disabling the module.
 - **Offered only when it will work.** Many servers never set up the system cron for Dolibarr's jobs. Without the check, an email would wait forever with nobody told.
 - **An interrupted send is never retried.** The draft is deleted only after the mail server took the email. A run that died in between leaves the row sending: retrying could send it twice. The user is told, and decides after looking at the Sent folder.
 - **Told once, kept in the list.** People schedule emails because they will be away. A warning on the next page they open reaches them; the list keeps the detail.
