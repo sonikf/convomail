@@ -47,7 +47,7 @@ class ConvomailRecord
 	/** @var ConvomailAccount */
 	public $account;
 
-	/** @var ConvomailHordeMailboxClient */
+	/** @var ConvomailMailboxClient */
 	public $client;
 
 	/** @var string */
@@ -101,7 +101,7 @@ class ConvomailRecord
 	 */
 	public function open(User $user)
 	{
-		$this->client = new ConvomailHordeMailboxClient($this->account);
+		$this->client = ConvomailMailboxCommon::newClient($this->account);
 		$message = $this->client->fetchMessage($this->folder, $this->uid, false);
 		if ($message === false) {
 			return false;

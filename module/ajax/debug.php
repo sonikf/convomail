@@ -95,6 +95,11 @@ if ($mode === 'overview' || $run_all) {
 	dol_include_once('/convomail/class/convomailaccount.class.php');
 	dol_include_once('/convomail/class/hordemailboxclient.class.php');
 	print "Horde IMAP library: ".(ConvomailHordeMailboxClient::loadLibrary() ? 'LOADED' : 'MISSING (run composer install)')."\n";
+	print "IMAP client: ".ConvomailMailboxCommon::clientName()." (hidden setting CONVOMAIL_IMAP_CLIENT: horde or webklex)\n";
+	if (ConvomailMailboxCommon::clientName() === 'webklex') {
+		dol_include_once('/convomail/class/webklexmailboxclient.class.php');
+		print "Webklex library (core): ".(ConvomailWebklexMailboxClient::loadLibrary() ? 'LOADED' : 'MISSING')."\n";
+	}
 	print "Swift Mailer (core): ".(file_exists(DOL_DOCUMENT_ROOT.'/includes/swiftmailer/lib/swift_required.php') ? 'PRESENT' : 'MISSING')."\n";
 
 	$sql = "SELECT active FROM ".MAIN_DB_PREFIX."c_actioncomm WHERE code = 'AC_EMAIL'";
@@ -147,6 +152,7 @@ if ($mode === 'classes' || $run_all) {
 		'ConvomailAccount' => 'convomailaccount',
 		'ConvomailMessage' => 'convomailmessage',
 		'ConvomailHordeMailboxClient' => 'hordemailboxclient',
+		'ConvomailWebklexMailboxClient' => 'webklexmailboxclient',
 		'ConvomailTransport' => 'convomailtransport',
 		'ConvomailMatcher' => 'convomailmatcher',
 		'ConvomailLogger' => 'convomaillogger',

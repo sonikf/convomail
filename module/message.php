@@ -74,7 +74,7 @@ if (!$account || $uid <= 0 || $folder === '') {
 $listurl = dol_buildpath('/convomail/mailbox.php', 1).'?accountid='.((int) $account->id).'&folder='.urlencode($folder);
 $selfurl = $_SERVER['PHP_SELF'].'?accountid='.((int) $account->id).'&folder='.urlencode($folder).'&uid='.((int) $uid);
 
-$client = new ConvomailHordeMailboxClient($account);
+$client = ConvomailMailboxCommon::newClient($account);
 
 // Other modules can act on the message page (context convomailmessage; the object is the account); a hook that
 // handled the action (> 0) replaces ours

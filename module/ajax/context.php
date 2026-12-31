@@ -88,7 +88,7 @@ $myemails = ConvomailView::myEmails($db, $user, $account);
 convomail_release_session();
 
 // The envelope and threading headers only: no text, not marked read again
-$client = new ConvomailHordeMailboxClient($account);
+$client = ConvomailMailboxCommon::newClient($account);
 $envelopes = $client->envelopes($folder, array($uid));
 $client->close();
 if (empty($envelopes[$uid])) {

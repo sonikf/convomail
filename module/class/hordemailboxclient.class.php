@@ -25,6 +25,7 @@
 dol_include_once('/convomail/class/mailboxclientinterface.class.php');
 dol_include_once('/convomail/class/convomailsearch.class.php');
 dol_include_once('/convomail/class/convomailcharset.class.php');
+dol_include_once('/convomail/class/convomailmailboxcommon.class.php');
 
 /**
  * Class ConvomailHordeMailboxClient
@@ -47,10 +48,10 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 	private $timeout = 15;
 
 	/** Seconds a search result is reused while the folder has not changed */
-	const SEARCH_CACHE_TTL = 600;
+	const SEARCH_CACHE_TTL = ConvomailMailboxCommon::SEARCH_CACHE_TTL;
 
-	/** Folder names tried when the server does not flag a \Sent folder */
-	const SENT_FALLBACK_NAMES = array('Sent', 'INBOX.Sent', 'Sent Items', 'Sent Messages', '[Gmail]/Sent Mail', 'INBOX/Sent');
+	/** Folder names tried when the server does not flag a \Sent folder (kept for callers of the old name) */
+	const SENT_FALLBACK_NAMES = ConvomailMailboxCommon::SENT_FALLBACK_NAMES;
 
 	/**
 	 * @param ConvomailAccount $account Account to connect with
@@ -288,9 +289,9 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 	private function searchUids($imap, $folder, $searchText, $searchBody)
 	{
 		$status = $imap->status($folder, Horde_Imap_Client::STATUS_UIDNEXT | Horde_Imap_Client::STATUS_UIDVALIDITY | Horde_Imap_Client::STATUS_MESSAGES);
-		$cachefile = self::searchCacheFile(array((int) $this->account->id, $folder, dol_strtolower($searchText), $searchBody ? 1 : 0,
+		$cachefile = ConvomailMailboxCommon::searchCacheFile(array((int) $this->account->id, $folder, dol_strtolower($searchText), $searchBody ? 1 : 0,
 			$status['uidvalidity'] ?? '', $status['uidnext'] ?? '', $status['messages'] ?? ''));
-		if ($cachefile !== '' && is_readable($cachefile) && (dol_now() - (int) filemtime($cachefile)) < self::SEARCH_CACHE_TTL) {
+		if ($cachefile !== '' && is_readable($cachefile) && (dol_now() - (int) filemtime($cachefile)) < ConvomailMailboxCommon::SEARCH_CACHE_TTL) {
 			$cached = json_decode((string) file_get_contents($cachefile), true);
 			if (is_array($cached)) {
 				return array_map('intval', $cached);
@@ -416,34 +417,6 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 		return $uids;
 	}
 
-	/**
-	 * File keeping one search result of the current user, '' if there is nowhere to keep it.
-	 * Old results are removed now and then.
-	 *
-	 * @param  array<int,mixed> $key Values identifying the search and the folder state
-	 * @return string
-	 */
-	private static function searchCacheFile(array $key)
-	{
-		global $conf, $user;
-
-		if (empty($conf->convomail->dir_output) || !is_object($user)) {
-			return '';
-		}
-		require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
-		$dir = $conf->convomail->dir_output.'/temp/search';
-		if (!is_dir($dir) && dol_mkdir($dir) < 0) {
-			return '';
-		}
-		if (mt_rand(1, 20) === 1) {
-			foreach ((array) glob($dir.'/*.json') as $old) {
-				if (dol_now() - (int) @filemtime($old) > self::SEARCH_CACHE_TTL) {
-					dol_delete_file($old, 1, 1, 1, null, false, 0);
-				}
-			}
-		}
-		return $dir.'/'.((int) $user->id).'-'.md5(json_encode($key)).'.json';
-	}
 
 	/**
 	 * UIDs newest first by arrival: the time the server received each message (INTERNALDATE), then the UID.
@@ -469,8 +442,8 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 			return $uids;
 		}
 		$validity = $this->uidValidity($imap, $folder);
-		$file = $this->arrivalCacheFile($folder);
-		$known = self::readFolderCache($file, $validity, 'arrival');
+		$file = ConvomailMailboxCommon::folderCacheFile((int) $this->account->id, $folder, 'arrival');
+		$known = ConvomailMailboxCommon::readFolderCache($file, $validity, 'arrival');
 		$missing = array_values(array_filter($uids, function ($uid) use ($known) {
 			return !isset($known[$uid]);
 		}));
@@ -507,18 +480,16 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 	}
 
 	/** Orders of the message list: newest arrival first (default), oldest, correspondent, subject, size */
-	const SORTS = array('date_desc', 'date_asc', 'from_asc', 'from_desc', 'to_asc', 'to_desc', 'subject_asc', 'subject_desc', 'size_desc', 'size_asc');
+	const SORTS = ConvomailMailboxCommon::SORTS;
 
 	/**
-	 * Most messages a list (folder or search result) may have to be sorted on correspondent, subject or size.
-	 * The first such sort of a folder fetches every envelope: about 2 s of CPU per 20,000 messages, more on
-	 * shared hosting. Hidden setting CONVOMAIL_SORT_MAX_MESSAGES, default 50,000.
+	 * Most messages a list may have to be sorted on correspondent, subject or size (see ConvomailMailboxCommon)
 	 *
 	 * @return int
 	 */
 	public static function sortMaxMessages()
 	{
-		return getDolGlobalInt('CONVOMAIL_SORT_MAX_MESSAGES', 50000);
+		return ConvomailMailboxCommon::sortMaxMessages();
 	}
 
 	/**
@@ -544,8 +515,8 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 			return $uids;
 		}
 		$validity = $this->uidValidity($imap, $folder);
-		$file = $this->sortCacheFile($folder);
-		$known = self::readFolderCache($file, $validity, 'keys');
+		$file = ConvomailMailboxCommon::folderCacheFile((int) $this->account->id, $folder, 'sort');
+		$known = ConvomailMailboxCommon::readFolderCache($file, $validity, 'keys');
 		$missing = array();
 		foreach ($uids as $uid) {
 			if (!isset($known[$uid])) {
@@ -587,35 +558,7 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 			}
 		}
 
-		/** @var Translate|null $langs */
-		global $langs;
-		list($field, $dir) = explode('_', $sort);
-		$col = array('from' => 0, 'to' => 1, 'subject' => 2, 'size' => 3)[$field];
-		$collator = ($col !== 3 && class_exists('Collator')) ? new Collator(is_object($langs) ? $langs->defaultlang : 'en_US') : null;
-		// One native sort on collation keys (byte order = the language's order), then the newest first for ties:
-		// a PHP comparison callback costs several times more on a big folder, at every page load
-		$values = array();
-		$rank = array();
-		$sorted = array();
-		$empty = array();
-		foreach ($uids as $i => $uid) {
-			$value = $keys[$uid][$col];
-			if ($col !== 3) {
-				$value = (string) $value;
-				// Empty last whatever the direction
-				if ($value === '') {
-					$empty[] = $uid;
-					continue;
-				}
-				$sortkey = $collator ? $collator->getSortKey($value) : false;
-				$value = is_string($sortkey) ? $sortkey : $value;
-			}
-			$values[] = $value;
-			$rank[] = $i;
-			$sorted[] = $uid;
-		}
-		array_multisort($values, ($dir === 'desc' ? SORT_DESC : SORT_ASC), ($col === 3 ? SORT_NUMERIC : SORT_STRING), $rank, SORT_ASC, SORT_NUMERIC, $sorted);
-		return array_merge($sorted, $empty);
+		return ConvomailMailboxCommon::orderByKeys($uids, $keys, $sort);
 	}
 
 	/**
@@ -627,7 +570,7 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 	private static function sortKeys($data)
 	{
 		$env = $data->getEnvelope();
-		$subject = (string) preg_replace('/^\s*((re|fwd?|aw|wg|tr|sv|ΑΠ|ΣΧΕΤ|ΠΡΘ)\s*(\[\d+\])?\s*:\s*)+/iu', '', self::sortText($env->subject));
+		$subject = ConvomailMailboxCommon::subjectSortKey((string) $env->subject);
 		return array(self::sortPerson($env->from), self::sortPerson($env->to), $subject, $data->getSize());
 	}
 
@@ -647,24 +590,11 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 				continue;
 			}
 			$name = trim((string) $address->personal, " \t\"'");
-			return self::sortText($name !== '' ? $name : $address->bare_address);
+			return ConvomailMailboxCommon::sortText($name !== '' ? $name : $address->bare_address);
 		}
 		return '';
 	}
 
-	/**
-	 * Text as a sort key: valid UTF-8, lower case, trimmed
-	 *
-	 * @param  string $text Text
-	 * @return string
-	 */
-	private static function sortText($text)
-	{
-		if (!mb_check_encoding($text, 'UTF-8')) {
-			$text = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
-		}
-		return trim(mb_strtolower($text, 'UTF-8'));
-	}
 
 	/**
 	 * UIDVALIDITY of a folder ('' when the server gives none)
@@ -679,59 +609,8 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 		return is_scalar($value) ? (string) $value : '';
 	}
 
-	/**
-	 * What a folder cache file keeps under a key (arrival times, sort keys), by UID; empty when the file is missing,
-	 * damaged, or from before the folder's UIDVALIDITY changed
-	 *
-	 * @param  string $file     Cache file ('' for none)
-	 * @param  string $validity Current UIDVALIDITY of the folder
-	 * @param  string $key      arrival or keys
-	 * @return array<mixed>
-	 */
-	private static function readFolderCache($file, $validity, $key)
-	{
-		if ($file === '' || !is_readable($file)) {
-			return array();
-		}
-		$cached = json_decode((string) @file_get_contents($file), true);
-		if (!is_array($cached) || !is_scalar($cached['uidvalidity'] ?? null) || !is_array($cached[$key] ?? null)) {
-			return array();
-		}
-		return (string) $cached['uidvalidity'] === $validity ? $cached[$key] : array();
-	}
 
-	/**
-	 * File keeping the sort keys of a folder of this mailbox (shared by its users), '' if there is nowhere to keep them
-	 *
-	 * @param  string $folder Folder
-	 * @return string
-	 */
-	private function sortCacheFile($folder)
-	{
-		$file = $this->arrivalCacheFile($folder);
-		return $file !== '' ? (string) preg_replace('/\.json$/', '.sort.json', $file) : '';
-	}
 
-	/**
-	 * File keeping the arrival times of a folder of this mailbox (shared by its users), '' if there is nowhere
-	 * to keep them
-	 *
-	 * @param  string $folder Folder
-	 * @return string
-	 */
-	private function arrivalCacheFile($folder)
-	{
-		global $conf;
-
-		if (empty($conf->convomail->dir_output) || empty($this->account->id)) {
-			return '';
-		}
-		$dir = $conf->convomail->dir_output.'/temp/arrival';
-		if (!is_dir($dir) && dol_mkdir($dir) < 0) {
-			return '';
-		}
-		return $dir.'/'.((int) $this->account->id).'-'.md5($folder).'.json';
-	}
 
 	/**
 	 * @return bool
@@ -1023,7 +902,7 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 				$folders[$name] = array(
 					'name'      => $name,
 					'label'     => ($delimiter !== '' && strpos($name, $delimiter) !== false) ? substr($name, strrpos($name, $delimiter) + 1) : $name,
-					'role'      => self::folderRole($name, $attributes),
+					'role'      => ConvomailMailboxCommon::role($name, $attributes),
 					'messages'  => 0,
 					'unseen'    => 0,
 					'delimiter' => $delimiter,
@@ -1045,77 +924,13 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 				}
 			}
 
-			return self::folderTree($folders, $this->folderNamespace());
+			return ConvomailMailboxCommon::tree($folders, $this->folderNamespace());
 		} catch (Exception $e) {
 			$this->error = $e->getMessage();
 			return false;
 		}
 	}
 
-	/**
-	 * Folders in tree order: standard folders first (mail-client order), then the others by name, each followed by
-	 * its subfolders. Hierarchy is read after the personal namespace prefix: on servers that keep every folder under
-	 * "INBOX.", "INBOX.Clients" is a top-level folder, as mail apps show it. A standard folder (Sent, Trash...) is
-	 * always top level. A subfolder whose parent isn't listed (not subscribed, or not a real folder such as
-	 * "[Gmail]") goes under its nearest listed ancestor, showing the parts in between.
-	 *
-	 * Adds to each folder: parent (name, '' at the top), depth, children (count), display (shown name) and path
-	 * (all parts, for menus).
-	 *
-	 * @param  array<string,array<string,mixed>>          $folders Folders by name
-	 * @param  array{prefix:string,delimiter:string}|false $ns      Personal namespace
-	 * @return array<int,array<string,mixed>>
-	 */
-	private static function folderTree(array $folders, $ns)
-	{
-		$prefix = ($ns && $ns['prefix'] !== '') ? $ns['prefix'] : '';
-		foreach ($folders as $name => $f) {
-			$d = $f['delimiter'];
-			$inns = ($prefix !== '' && stripos($name, $prefix) === 0);
-			$rel = $inns ? substr($name, strlen($prefix)) : $name;
-			$parts = ($d !== '') ? explode($d, $rel) : array($rel);
-			$parent = '';
-			$shown = array(end($parts));
-			if ($f['role'] === '') {
-				for ($k = count($parts) - 1; $k >= 1; $k--) {
-					$candidate = ($inns ? $prefix : '').implode($d, array_slice($parts, 0, $k));
-					if (isset($folders[$candidate]) && $candidate !== $name) {
-						$parent = $candidate;
-						break;
-					}
-					array_unshift($shown, $parts[$k - 1]);	// a level that isn't listed: shown in the name
-				}
-			}
-			$folders[$name]['parent'] = $parent;
-			$folders[$name]['display'] = implode(' › ', $shown);
-			$folders[$name]['path'] = implode(' › ', $parts);
-		}
-		$kids = array();
-		foreach ($folders as $name => $f) {
-			$kids[$f['parent']][] = $name;
-			if ($f['parent'] !== '') {
-				$folders[$f['parent']]['children']++;
-			}
-		}
-		$order = array('inbox' => 0, 'drafts' => 1, 'templates' => 2, 'sent' => 3, 'archive' => 4, 'junk' => 5, 'trash' => 6, '' => 9);
-		$sortkids = function (array $names) use ($folders, $order) {
-			usort($names, function ($a, $b) use ($folders, $order) {
-				$c = $order[$folders[$a]['role']] <=> $order[$folders[$b]['role']];
-				return $c !== 0 ? $c : strcasecmp($folders[$a]['display'], $folders[$b]['display']);
-			});
-			return $names;
-		};
-		$out = array();
-		$walk = function ($parent, $depth) use (&$walk, &$out, &$folders, $kids, $sortkids) {
-			foreach ($sortkids($kids[$parent] ?? array()) as $name) {
-				$folders[$name]['depth'] = $depth;
-				$out[] = $folders[$name];
-				$walk($name, $depth + 1);
-			}
-		};
-		$walk('', 0);
-		return $out;
-	}
 
 	/**
 	 * Subscribed folders other than INBOX (Horde always counts INBOX): empty when the server keeps no subscriptions
@@ -1135,46 +950,6 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 		}));
 	}
 
-	/**
-	 * Role of a folder from its SPECIAL-USE attributes, else from common names
-	 *
-	 * @param  string   $name       Folder name
-	 * @param  string[] $attributes Lower-cased attributes
-	 * @return string
-	 */
-	private static function folderRole($name, array $attributes)
-	{
-		if (strcasecmp($name, 'INBOX') === 0) {
-			return 'inbox';
-		}
-		$byattribute = array(
-			'sent'    => Horde_Imap_Client::SPECIALUSE_SENT,
-			'drafts'  => Horde_Imap_Client::SPECIALUSE_DRAFTS,
-			'junk'    => Horde_Imap_Client::SPECIALUSE_JUNK,
-			'trash'   => Horde_Imap_Client::SPECIALUSE_TRASH,
-			'archive' => Horde_Imap_Client::SPECIALUSE_ARCHIVE,
-		);
-		foreach ($byattribute as $role => $attribute) {
-			if (in_array(strtolower($attribute), $attributes, true)) {
-				return $role;
-			}
-		}
-		$base = strtolower(preg_replace('/^(INBOX[.\/]|\[Gmail\]\/)/i', '', $name));
-		$bynames = array(
-			'sent'    => array('sent', 'sent items', 'sent messages', 'sent mail'),
-			'drafts'  => array('drafts', 'draft'),
-			'templates' => array('templates', 'template'),	// no SPECIAL-USE flag; the name Thunderbird gives it
-			'junk'    => array('junk', 'spam', 'junk e-mail', 'junk email'),
-			'trash'   => array('trash', 'deleted items', 'deleted messages', 'bin'),
-			'archive' => array('archive', 'archives', 'all mail'),
-		);
-		foreach ($bynames as $role => $names) {
-			if (in_array($base, $names, true)) {
-				return $role;
-			}
-		}
-		return '';
-	}
 
 	/**
 	 * @param  Horde_Mail_Rfc822_List|null $list Address list
@@ -1207,7 +982,7 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 	{
 		$out = self::addresses($list);
 		$names = array();
-		$raw = self::rawHeader($rawheaders, $name);
+		$raw = ConvomailMailboxCommon::rawHeader($rawheaders, $name);
 		if ($raw !== null && $raw !== '') {
 			// Encoded words become plain tokens before parsing, so a comma or quote inside a name cannot split it
 			$decoded = array();
@@ -1288,7 +1063,7 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 		if (!$data instanceof Horde_Imap_Client_Data_Fetch || $bodycharset === '' || in_array($bodycharset, array('windows-1252', 'iso-8859-1'), true)) {
 			return null;
 		}
-		$raw = self::rawHeader(self::rawHeaders($data), 'Subject');
+		$raw = ConvomailMailboxCommon::rawHeader(self::rawHeaders($data), 'Subject');
 		if ($raw === null || !preg_match('/[\x80-\xFF]|=\?(?:iso-?8859-1|latin1|windows-1252|cp1252|us-ascii)\?/i', $raw)) {
 			return null;
 		}
@@ -1309,7 +1084,7 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 		if (!$data instanceof Horde_Imap_Client_Data_Fetch) {
 			return null;
 		}
-		$raw = self::rawHeader(self::rawHeaders($data), 'Subject');
+		$raw = ConvomailMailboxCommon::rawHeader(self::rawHeaders($data), 'Subject');
 		$found = self::firstTextPart($data->getStructure());
 		if ($raw === null || !$found || !ConvomailCharset::headerNeedsDecoding($raw)) {
 			return null;
@@ -1334,24 +1109,10 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 		$rawheaders = self::rawHeaders($data);
 		return array(
 			'bcc' => self::headerAddresses($data->getEnvelope()->bcc, $rawheaders, 'Bcc', self::bodyCharset($data->getStructure())),
-			'draft_context' => (string) self::rawHeader($rawheaders, self::DRAFT_HEADER),
+			'draft_context' => (string) ConvomailMailboxCommon::rawHeader($rawheaders, self::DRAFT_HEADER),
 		);
 	}
 
-	/**
-	 * Raw value of a header in a header block
-	 *
-	 * @param  string      $rawheaders Header block
-	 * @param  string      $name       Header name
-	 * @return string|null             Unfolded value, null when absent
-	 */
-	private static function rawHeader($rawheaders, $name)
-	{
-		if (preg_match('/^'.preg_quote($name, '/').':[ \t]*(.*(?:\r?\n[ \t]+.*)*)/mi', $rawheaders, $m)) {
-			return trim((string) preg_replace('/\r?\n[ \t]+/', ' ', $m[1]));
-		}
-		return null;
-	}
 
 	/**
 	 * Summary fields shared by listMessages() and fetchMessage()
@@ -1399,7 +1160,7 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 		$rawheaders = self::rawHeaders($data);
 		$bodycharset = self::bodyCharset($structure);
 		$subject = (string) $envelope->subject;
-		$raw = self::rawHeader($rawheaders, 'Subject');
+		$raw = ConvomailMailboxCommon::rawHeader($rawheaders, 'Subject');
 		if ($raw !== null && ConvomailCharset::headerNeedsDecoding($raw)) {
 			$subject = ConvomailCharset::decodeHeader($raw, $bodycharset);
 		}
@@ -1903,21 +1664,7 @@ class ConvomailHordeMailboxClient implements ConvomailMailboxClient
 					if ($undeclared !== '') {
 						$bodycharsets[$uid] = $undeclared;
 					}
-					$text = ConvomailCharset::toUtf8($text, $charset);
-					if ($part->getSubType() === 'html') {
-						$text = preg_replace('#<(style|script|head)[^>]*>.*?</\1>#is', ' ', $text);
-						$text = html_entity_decode(strip_tags(preg_replace('#<br\s*/?>|</p>#i', "\n", $text)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-					}
-					// Drop quoted lines and "On ... wrote:" lines, then squeeze whitespace
-					$lines = array();
-					foreach (preg_split('/\r?\n/', $text) as $line) {
-						$line = trim($line);
-						if ($line === '' || $line[0] === '>' || preg_match('/wrote:$/i', $line)) {
-							continue;
-						}
-						$lines[] = $line;
-					}
-					$out[$uid] = dol_trunc(trim(preg_replace('/\s+/u', ' ', implode(' ', $lines))), 160, 'right', 'UTF-8', 1);
+					$out[$uid] = ConvomailMailboxCommon::snippetText(ConvomailCharset::toUtf8($text, $charset), $part->getSubType() === 'html');
 				}
 			}
 		} catch (Exception $e) {

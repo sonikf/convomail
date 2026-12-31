@@ -170,7 +170,7 @@ if ($combinedview) {
 		if (!isset($sinces[$id])) {
 			continue;
 		}
-		$client = new ConvomailHordeMailboxClient($acc);
+		$client = ConvomailMailboxCommon::newClient($acc);
 		$client->setTimeout(15);
 		$poll = $client->pollFolder(ConvomailCombined::FOLDER, max(-1, $sinces[$id]), array());
 		$error = $client->getError();
@@ -212,7 +212,7 @@ foreach ((array) $cached as $f) {
 // The mail server can be slow: other pages of the user must not wait for this one
 convomail_release_session();
 
-$client = new ConvomailHordeMailboxClient($account);
+$client = ConvomailMailboxCommon::newClient($account);
 $client->setTimeout(20);
 $poll = $client->pollFolder($folder, max(-1, $since), $others);
 $error = $client->getError();

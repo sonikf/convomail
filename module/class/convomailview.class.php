@@ -404,7 +404,7 @@ class ConvomailView
 	 * @param  DoliDB                                $db       Database handler
 	 * @param  User                                  $user     User
 	 * @param  ConvomailAccount                      $account  Mailbox
-	 * @param  ConvomailHordeMailboxClient           $client   Its connection
+	 * @param  ConvomailMailboxClient                $client   Its connection
 	 * @param  string                                $folder   Folder listed
 	 * @param  array<int,array<string,mixed>>        $messages Rows of the page
 	 * @param  array<int,array<string,mixed>>        $resolved ConvomailProjectResolver::resolvePage() result, updated for the rows filed

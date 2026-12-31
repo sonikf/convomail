@@ -216,6 +216,52 @@ interface ConvomailMailboxClient
 	public function findFolderByRole($role, $createName = '');
 
 	/**
+	 * Seconds to wait for the server
+	 *
+	 * @param  int  $seconds Seconds
+	 * @return void
+	 */
+	public function setTimeout($seconds);
+
+	/**
+	 * UIDs of a folder newest first, all or matching a search, with arrival times (Combined Inbox)
+	 *
+	 * @param  string $folder     Folder
+	 * @param  string $searchText Search text
+	 * @param  bool   $searchBody Also the message text
+	 * @return array{uids:int[],arrival:array<int,int>,maxuid:int}|false
+	 */
+	public function folderUids($folder, $searchText = '', $searchBody = false);
+
+	/**
+	 * Summaries without text of some messages, each with its arrival time (Combined Inbox)
+	 *
+	 * @param  string                               $folder Folder
+	 * @param  int[]                                $uids   UIDs
+	 * @return array<int,array<string,mixed>>|false
+	 */
+	public function envelopes($folder, array $uids);
+
+	/**
+	 * Mark messages with the $Junk / $NotJunk keywords that servers' filters learn from (best effort)
+	 *
+	 * @param  string $folder Folder
+	 * @param  int[]  $uids   UIDs
+	 * @param  bool   $junk   Spam (true) or not spam (false)
+	 * @return void
+	 */
+	public function setJunkKeywords($folder, array $uids, $junk);
+
+	/**
+	 * Debug lines on the order of a folder
+	 *
+	 * @param  string   $folder Folder
+	 * @param  int      $count  Messages shown
+	 * @return string[]
+	 */
+	public function sortDiagnostics($folder, $count = 10);
+
+	/**
 	 * @return string Last error
 	 */
 	public function getError();

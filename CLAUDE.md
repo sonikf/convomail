@@ -126,7 +126,7 @@ Only when asked:
   - Shared HTML for the reading pane, message page and project tab lives in `ConvomailView`.
   - Filing always goes through `ConvomailView::logMessage()`.
   - Project detection always goes through `ConvomailProjectResolver`.
-- IMAP access goes only through `ConvomailMailboxClient`. Horde objects never leave `ConvomailHordeMailboxClient`.
+- IMAP access goes only through `ConvomailMailboxClient`, from `ConvomailMailboxCommon::newClient()`. Horde objects never leave `ConvomailHordeMailboxClient`, Webklex objects never leave `ConvomailWebklexMailboxClient`, and a change to one client is made in the other too (`CONVOMAIL_IMAP_CLIENT=webklex` to test it).
 - Every endpoint that touches a mailbox goes through `convomail_get_usable_account()`.
 - Writes are POST with a CSRF token; JSON endpoints return `{ok, message, ...}`.
 - Production runs `MAIN_SECURITY_CSRF_WITH_TOKEN=3`: every GET with an `action` (except create, edit, presend… see main.inc.php) needs `&token=`. Links we print carry `newToken()`; URLs core redirects to (`backtopage`) cannot, so they use a flag parameter instead of `action` (e.g. `newthirdparty=1`). Test such flows with level 3 on.

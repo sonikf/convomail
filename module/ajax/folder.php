@@ -95,7 +95,7 @@ if (!$account->canManage($user)) {
 	convomail_folder_json(array('ok' => false, 'error' => $langs->trans('ConvomailFolderNotAllowed')), 403);
 }
 
-$client = new ConvomailHordeMailboxClient($account);
+$client = ConvomailMailboxCommon::newClient($account);
 $ns = $client->folderNamespace();
 if ($ns === false) {
 	convomail_folder_json(array('ok' => false, 'error' => $client->getError()), 500);

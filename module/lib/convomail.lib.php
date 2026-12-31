@@ -982,7 +982,7 @@ function convomail_account_test(ConvomailAccount $account, User $user, $test = t
 	global $langs;
 
 	if ($test) {
-		$client = new ConvomailHordeMailboxClient($account);
+		$client = ConvomailMailboxCommon::newClient($account);
 		if ($client->testConnection()) {
 			setEventMessages($langs->trans('ConvomailImapTestOk', $account->imap_host), null, 'mesgs');
 		} else {
@@ -998,7 +998,7 @@ function convomail_account_test(ConvomailAccount $account, User $user, $test = t
 			return;
 		}
 	}
-	$client = new ConvomailHordeMailboxClient($account);
+	$client = ConvomailMailboxCommon::newClient($account);
 	$folder = $client->findSentFolder();
 	$client->close();
 	if ($folder !== '') {
@@ -1386,7 +1386,7 @@ function convomail_draft_target($db, $user, $accountid, $folder, $uid)
 		return null;
 	}
 	dol_include_once('/convomail/class/hordemailboxclient.class.php');
-	$client = new ConvomailHordeMailboxClient($account);
+	$client = ConvomailMailboxCommon::newClient($account);
 	$drafts = $client->findFolderByRole('drafts');
 	$client->close();
 	return ($drafts !== '' && $drafts === $folder) ? array($account, $folder, (int) $uid) : null;

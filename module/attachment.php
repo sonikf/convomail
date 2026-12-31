@@ -64,7 +64,7 @@ if (!$account || $uid <= 0 || $folder === '' || !preg_match('/^[0-9]+(\.[0-9]+)*
 }
 
 convomail_release_session();
-$client = new ConvomailHordeMailboxClient($account);
+$client = ConvomailMailboxCommon::newClient($account);
 $part = $client->fetchPart($folder, $uid, $partid);
 $client->close();
 if ($part === false) {

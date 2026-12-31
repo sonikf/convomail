@@ -87,7 +87,7 @@ if (!convomail_show_conversation()) {
 $langs->loadLangs(array('convomail@convomail', 'mails'));
 top_httphead('text/html');
 
-$client = new ConvomailHordeMailboxClient($account);
+$client = ConvomailMailboxCommon::newClient($account);
 $folders = convomail_folders($account, $client) ?: array();
 $myemails = ConvomailView::myEmails($db, $user, $account);
 convomail_release_session();

@@ -143,7 +143,7 @@ class ConvomailUnread
 		$candidates = array();
 		foreach ($boxes as $id => $b) {
 			$acc = $b['account'];
-			$client = new ConvomailHordeMailboxClient($acc);
+			$client = ConvomailMailboxCommon::newClient($acc);
 			$client->setTimeout(15);
 			$read = $client->unreadMessages('INBOX', self::LIMIT);
 			$error = $client->getError();
@@ -224,7 +224,7 @@ class ConvomailUnread
 				continue;
 			}
 			$acc = $b['account'];
-			$client = new ConvomailHordeMailboxClient($acc);
+			$client = ConvomailMailboxCommon::newClient($acc);
 			$client->setTimeout(30);
 			$read = $client->unreadMessages('INBOX', self::MARK_LIMIT);
 			if ($read !== false) {

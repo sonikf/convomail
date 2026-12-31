@@ -93,7 +93,7 @@ if (in_array($action, array('flag', 'unflag', 'move', 'archive', 'delete', 'junk
 	convomail_json(array('ok' => false, 'error' => $langs->trans('ConvomailAccessCannotHandle')), 403);
 }
 
-$client = new ConvomailHordeMailboxClient($account);
+$client = ConvomailMailboxCommon::newClient($account);
 $result = array('ok' => true, 'action' => $action, 'uids' => $uids, 'removed' => array(), 'message' => '');
 
 // Read state or place changes: the top-bar unread count is worked out again

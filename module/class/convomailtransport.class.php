@@ -316,7 +316,7 @@ class ConvomailTransport
 	 */
 	public function store(ConvomailAccount $account, $raw, $replace = null)
 	{
-		$client = new ConvomailHordeMailboxClient($account);
+		$client = ConvomailMailboxCommon::newClient($account);
 		$folder = $client->findFolderByRole('drafts', 'Drafts');
 		if ($folder === '') {
 			$this->error = $client->getError();
@@ -348,7 +348,7 @@ class ConvomailTransport
 		if ($folder === '' || $uid <= 0) {
 			return;
 		}
-		$client = new ConvomailHordeMailboxClient($account);
+		$client = ConvomailMailboxCommon::newClient($account);
 		if (!$client->deleteMessages($folder, array((int) $uid))) {
 			dol_syslog(__METHOD__.' '.$client->getError(), LOG_WARNING);
 		}
@@ -420,7 +420,7 @@ class ConvomailTransport
 
 		global $user;
 
-		$client = new ConvomailHordeMailboxClient($account);
+		$client = ConvomailMailboxCommon::newClient($account);
 		$folder = $account->sent_folder ? $account->sent_folder : $client->findSentFolder();
 		if ($folder === '') {
 			// No Sent folder on the server yet: create one, as desktop mail clients do

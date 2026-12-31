@@ -43,7 +43,7 @@ class ConvomailCombined
 	/** @var DoliDB */
 	public $db;
 
-	/** @var array<int,ConvomailHordeMailboxClient> Connections opened by page(), by mailbox id */
+	/** @var array<int,ConvomailMailboxClient> Connections opened by page(), by mailbox id */
 	private $clients = array();
 
 	/** @var array<int,string> Mailboxes already found unreachable on this page, with the error: page() skips them */
@@ -317,13 +317,13 @@ class ConvomailCombined
 	 *
 	 * @param  ConvomailAccount            $acc        Mailbox
 	 * @param  bool                        $searchBody A search in the message text (longer timeout)
-	 * @return ConvomailHordeMailboxClient
+	 * @return ConvomailMailboxClient
 	 */
 	public function client(ConvomailAccount $acc, $searchBody = false)
 	{
 		$id = (int) $acc->id;
 		if (!isset($this->clients[$id])) {
-			$this->clients[$id] = new ConvomailHordeMailboxClient($acc);
+			$this->clients[$id] = ConvomailMailboxCommon::newClient($acc);
 			// One slow mailbox must not hold up the others for long
 			$this->clients[$id]->setTimeout($searchBody ? 60 : 15);
 		}

@@ -187,7 +187,7 @@ if (!$account) {
 	exit;
 }
 
-$client = new ConvomailHordeMailboxClient($account);
+$client = ConvomailMailboxCommon::newClient($account);
 if ($searchbody) {
 	// A search in the message text makes most servers read every message
 	$client->setTimeout(120);
@@ -353,7 +353,7 @@ if ($canmanagefolders) {
 }
 print '<nav class="cm-folderlist'.($hastree ? ' cm-has-tree' : '').'">';
 $icons = array('inbox' => 'fa-inbox', 'drafts' => 'fa-file', 'templates' => 'fa-file-alt', 'sent' => 'fa-paper-plane', 'archive' => 'fa-archive', 'junk' => 'fa-ban', 'trash' => 'fa-trash', '' => 'fa-folder');
-// Folders come in tree order (ConvomailHordeMailboxClient::folderTree()): each is followed by its subfolders,
+// Folders come in tree order (ConvomailMailboxCommon::tree()): each is followed by its subfolders,
 // indented by depth; a folder with subfolders can be collapsed (js/convomail.js, kept in this browser)
 foreach ($folders as $f) {
 	$depth = (int) ($f['depth'] ?? 0);
@@ -470,7 +470,7 @@ print ConvomailView::listHead(convomail_folder_label($currentfolder), $total, $s
 print ConvomailView::tableHead($selfbase.$searchparam, $showto);
 // A line above the list, not a popup: the order is remembered, so it would pop up at every load of the folder
 if ($unsorted) {
-	print '<div class="cm-list-note" role="note">'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailSortTooBig', (string) ConvomailHordeMailboxClient::sortMaxMessages())).'</div>';
+	print '<div class="cm-list-note" role="note">'.dol_escape_htmltag($langs->transnoentitiesnoconv('ConvomailSortTooBig', (string) ConvomailMailboxCommon::sortMaxMessages())).'</div>';
 }
 
 // Notice bar of the new-mail checks: new messages when the list can't update in place, or why checking stopped

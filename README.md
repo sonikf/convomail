@@ -70,7 +70,7 @@ Compose page ──> ConvomailTransport ──> user's SMTP server ──> recip
 ```
 
 - **Sending** uses Dolibarr's own `CMailFile` with a dedicated `convomail` send context. The user's SMTP settings are put in memory for that one send and never written to the global configuration.
-- **IMAP** goes through [bytestream/horde-imap-client](https://packagist.org/packages/bytestream/horde-imap-client), the IMAP stack Nextcloud Mail uses. It sits behind an interface so a JMAP client can be added later.
+- **IMAP** goes through [bytestream/horde-imap-client](https://packagist.org/packages/bytestream/horde-imap-client), the IMAP stack Nextcloud Mail uses. It sits behind an interface so a JMAP client can be added later. A second client runs on the Webklex php-imap library that Dolibarr already bundles (hidden setting `CONVOMAIL_IMAP_CLIENT` = `webklex`), with the same results on the test servers; Horde stays the default.
 
 ## Requirements
 

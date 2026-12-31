@@ -84,7 +84,7 @@ if ($accountid > 0) {
 	$folder = '';
 	$list = array();
 	if ($account && $account->canSend($user)) {
-		$client = new ConvomailHordeMailboxClient($account);
+		$client = ConvomailMailboxCommon::newClient($account);
 		$folder = $client->findFolderByRole('templates');
 		$found = ($folder !== '') ? $client->listMessages($folder, 0, 100) : false;
 		/** @var array<int,array<string,mixed>> $messages */

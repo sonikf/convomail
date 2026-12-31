@@ -151,7 +151,7 @@ if ($srcuid > 0 && $srcfolder !== '' && in_array($mode, array('reply', 'replyall
 	if (!$srcaccount) {
 		accessforbidden();
 	}
-	$srcclient = new ConvomailHordeMailboxClient($srcaccount);
+	$srcclient = ConvomailMailboxCommon::newClient($srcaccount);
 	$srcmessage = $srcclient->fetchMessage($srcfolder, $srcuid, false);
 	if ($srcmessage === false) {
 		accessforbidden($langs->trans('ConvomailMessageNotFound'));

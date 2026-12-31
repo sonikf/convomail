@@ -878,7 +878,7 @@ class ConvomailMcpTools extends McpTool
 			(string) ($args['since'] ?? ''), (string) ($args['until'] ?? ''));
 
 		// One connection per call, closed before answering: a model calling in a loop holds no session open
-		$client = new ConvomailHordeMailboxClient($account);
+		$client = ConvomailMailboxCommon::newClient($account);
 		if ($searchBody) {
 			$client->setTimeout(60);
 		}
@@ -949,7 +949,7 @@ class ConvomailMcpTools extends McpTool
 		if ($err !== '' || $account === null) {
 			return array('refusal' => $this->toolError($err));
 		}
-		$client = new ConvomailHordeMailboxClient($account);
+		$client = ConvomailMailboxCommon::newClient($account);
 		// Never marks the message read
 		$message = $client->fetchMessage($folder, $uid, false);
 		if ($message === false) {
